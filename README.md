@@ -1,9 +1,9 @@
 # Crispr UI (Open-Source Core)
 
-MIT-licensed foundational tokens, UI primitives, governance badges, CLI, and stdio MCP server for **Crispr UI** — the governed agentic React + Tailwind design system.
+MIT-licensed foundational tokens, UI primitives, governance badges, CLI, **Crispr RegWatch**, and stdio MCP server (`v0.3.0`) for **Crispr UI** — the governed agentic React + Tailwind design system.
 
 - Docs & Registry: [https://crisprui.dev](https://crisprui.dev)
-- Commercial Pro (220 additional Pro blocks & workspaces, 232 total, 8 industry compliance packs): [https://crisprui.com](https://crisprui.com)
+- Commercial Pro & Focused Packs ($79–$99; 220 additional blocks & workspaces, 232 total, 8 industry compliance packs): [https://crisprui.com/#pricing](https://crisprui.com/#pricing)
 - Installer & Agent Skill: [https://crisprui.sh](https://crisprui.sh)
 - Repository: [https://github.com/crisprui/crisprui](https://github.com/crisprui/crisprui)
 
@@ -24,7 +24,7 @@ MIT-licensed foundational tokens, UI primitives, governance badges, CLI, and std
 | `autonomy-badge` | `components/crispr/AutonomyBadge.tsx` |
 | `ai-disclosure-banner` | `components/crispr/AIDisclosureBanner.tsx` |
 
-The `cli/` directory contains the MIT-licensed `crisprui` npm package (CLI + stdio MCP server + A2UI schema catalog + Agent UX auditor).
+The `cli/` directory contains the MIT-licensed `crisprui` npm package (`v0.3.0` — CLI + stdio MCP server + A2UI schema catalog + Agent UX auditor + **Crispr RegWatch** discovery & weekly sync).
 
 ## Quick Start
 
@@ -33,10 +33,13 @@ npx crisprui init --template nextjs
 npx crisprui list --tier free
 npx crisprui add button badge panel tabs ai-disclosure-banner
 npx crisprui audit ./src --industry eu-ai-act
+npx crisprui regwatch search --profession "property management sales lettings" --jurisdiction IE
+npx crisprui regwatch init --profession "property management sales lettings" --jurisdiction IE
+npx crisprui regwatch sync --offline
 npx crisprui mcp
 ```
 
-For Pro components, authenticate with a license from [https://crisprui.com/#pricing](https://crisprui.com/#pricing):
+For Focused Packs ($79–$99) or full Pro components, authenticate with a license from [https://crisprui.com/#pricing](https://crisprui.com/#pricing):
 
 ```bash
 npx crisprui auth <your-license-key>

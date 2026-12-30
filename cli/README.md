@@ -1,11 +1,11 @@
 # crisprui
 
-CLI and stdio MCP server (`v0.2.0`) for **Crispr UI** — a governed agentic React + Tailwind design system with design tokens, HITL oversight rails, A2UI v1.0 schemas, and industry-aware Agent UX auditing across **232 registry items** (`12` MIT free · `220` Pro — `108` core · `34` modules · `32` pages · `55` workspaces · `8` industry compliance packs).
+CLI and stdio MCP server (`v0.3.0`) for **Crispr UI** — a governed agentic React + Tailwind design system with design tokens, HITL oversight rails, A2UI v1.0 schemas, industry-aware Agent UX auditing, and **Crispr RegWatch** regulatory discovery & weekly sync across **232 registry items** (`12` MIT free · `220` Pro — `108` core · `34` modules · `32` pages · `55` workspaces · `8` industry compliance packs).
 
 ## Links
 
 - Docs & Registry: [https://crisprui.dev](https://crisprui.dev)
-- Commercial Pro License: [https://crisprui.com](https://crisprui.com)
+- Commercial Pro & Focused Packs ($79–$99): [https://crisprui.com/#pricing](https://crisprui.com/#pricing)
 - Installer & Agent Skill: [https://crisprui.sh](https://crisprui.sh)
 - Open-Source Repository: [https://github.com/crisprui/crisprui](https://github.com/crisprui/crisprui)
 
@@ -34,7 +34,12 @@ npx crisprui audit ./src
 npx crisprui audit ./src --industry finra-sox-dora
 npx crisprui audit ./src/AgentPanel.tsx --industry hipaa-healthcare --json
 
-# Authenticate for Pro registry downloads
+# Crispr RegWatch — discover regulators & configure weekly sync PRs
+npx crisprui regwatch search --profession "property management sales lettings" --jurisdiction IE
+npx crisprui regwatch init --profession "property management sales lettings" --jurisdiction IE --cadence weekly
+npx crisprui regwatch sync --config .crisprui/regwatch.config.json --offline
+
+# Authenticate for Pro or Focused Pack ($79–$99) registry downloads
 npx crisprui auth <your-license-key>
 npx crisprui auth --status
 npx crisprui auth --logout
@@ -73,7 +78,17 @@ This CLI/MCP package (`crisprui`) and the 12 foundational registry items are **M
 11. `autonomy-badge` — Standardized `L0`–`L5` autonomy indicator
 12. `ai-disclosure-banner` — EU AI Act Article 50 transparency banner
 
-The remaining **220 registry items** (`98` core oversight/shell/compliance/telemetry/data components, `1` mock runtime library, `34` composable modules, `32` single-page templates, and `55` full workspaces) require a commercial **Crispr UI Pro** license from [https://crisprui.com/#pricing](https://crisprui.com/#pricing).
+The remaining **220 registry items** (`98` core oversight/shell/compliance/telemetry/data components, `1` mock runtime library, `34` composable modules, `32` single-page templates, and `55` full workspaces) require either a **Focused Pack (`$79–$99`)** or a full commercial **Crispr UI Pro** license from [https://crisprui.com/#pricing](https://crisprui.com/#pricing). Pack-scoped license keys receive structured `pack_upgrade_required` + `allowedSlugs` responses when requesting items outside their pack scope.
+
+## Crispr RegWatch
+
+Crispr RegWatch helps teams and AI agents discover **all** applicable regulators for a profession + jurisdiction (sector licensing, financial/AML, privacy/GDPR, AI governance including EU AI Act Digital Omnibus dates, and consumer/tax authorities), generate version-controlled compliance files, and run weekly GitHub Actions PR reviews requiring human legal sign-off.
+
+| Command | Purpose |
+| --- | --- |
+| `crisprui regwatch search --profession <p> --jurisdiction <j> [--no-ai] [--no-financial] [--json]` | Discover curated statutory bodies, deadlines, recommended Crispr UI controls, and a web verification protocol. |
+| `crisprui regwatch init --profession <p> --jurisdiction <j> [--cadence weekly] [--dir .] [--json]` | Generate `.crisprui/regwatch.config.json`, `.crisprui/compliance-rules.json`, `.github/workflows/crispr-regwatch-weekly.yml`, `docs/compliance/REGWATCH-LOG.md`, and `.crisprui/AGENT-COMPLIANCE-INSTRUCTIONS.md`. |
+| `crisprui regwatch sync [--config .crisprui/regwatch.config.json] [--offline] [--json]` | Check regulator `updatesUrl` feeds (5s timeout, `ETag`/`Last-Modified`/title fingerprinting), diff state, flag deadlines ≤400 days, refresh rules JSON, and append to `REGWATCH-LOG.md`. |
 
 ## License Key Resolution
 
@@ -110,10 +125,15 @@ Binary alias: `crisprui-mcp`.
 | `install_component` | Retrieve source files and install metadata for free items, or verified Pro items with a valid license key. Returns a structured `pro_license_required` / `invalid_license_key` payload without leaking Pro source when unauthorized. |
 | `get_a2ui_catalog` | Return declarative A2UI v1.0 JSON Schema descriptors for whitelisted Crispr UI components. |
 | `audit_agent_ux` | Audit TSX/JSX code for missing kill switches, HITL approval gates, EU AI Act Art. 50 disclosure, AI-slop gradients, accessibility gaps, unsafe HTML injection, and optional `industry` compliance pack rules (8 packs). Never leaks Pro source. |
+| `search_compliance_bodies` | Discover curated statutory, financial/AML, privacy, AI governance, and consumer/tax regulators, deadlines, recommended Crispr UI controls, and web verification steps for any profession + jurisdiction. |
+| `configure_compliance_monitor` | Preview (`writeFiles: false` default) or write all 5 RegWatch files (`regwatch.config.json`, `compliance-rules.json`, weekly GitHub Actions workflow, `REGWATCH-LOG.md`, `AGENT-COMPLIANCE-INSTRUCTIONS.md`). |
+| `run_compliance_sync` | Run live or `--offline` regulator feed diffing, deadline checks (≤400 days), state/rules refresh, and audit log append. |
 
-### Exposed Resource
+### Exposed Resources
 
 - `skill://crispr-ux-rules` — Opinionated anti-AI-slop, HITL governance, token, Digital Omnibus timeline, industry pack, and WCAG 2.2 AA rules for coding agents.
+- `skill://crispr-regwatch-discovery` — Step-by-step regulatory discovery workflow for any profession + country (sector + AML + privacy + AI governance + web verification protocol).
+- `skill://crispr-regwatch-weekly-sync` — Weekly GitHub Actions sync, PR diff review checklist, rule & agent-instruction maintenance, and mandatory human sign-off rules.
 
 ## License
 

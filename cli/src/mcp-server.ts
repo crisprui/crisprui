@@ -20,9 +20,22 @@ import {
   loadLocalRegistryItem,
   loadRegistryIndex,
 } from "./catalog.js";
+import {
+  CRISPR_REGWATCH_DISCOVERY_SKILL_MD,
+  CRISPR_REGWATCH_WEEKLY_SYNC_SKILL_MD,
+  REGULATORY_BODIES,
+  searchComplianceBodies,
+} from "./regwatch-data.js";
+import {
+  type WatchCadence,
+  generateComplianceMonitorFiles,
+  runComplianceSync,
+} from "./regwatch-sync.js";
 
 const SUPPORTED_PROTOCOL_VERSION = "2024-11-05";
 const SKILL_URI = "skill://crispr-ux-rules";
+const REGWATCH_DISCOVERY_SKILL_URI = "skill://crispr-regwatch-discovery";
+const REGWATCH_WEEKLY_SYNC_SKILL_URI = "skill://crispr-regwatch-weekly-sync";
 const LICENSE_VERIFY_URL = `${COMMERCIAL_URL}/api/license/verify`;
 const CHECKOUT_URL = `${COMMERCIAL_URL}/#pricing`;
 const VERIFY_TIMEOUT_MS = 5000;
@@ -68,7 +81,15 @@ function isLocalDevMode(): boolean {
 
 async function verifyMcpLicenseKey(
   licenseKey: string,
-): Promise<{ ok: boolean; reason?: "invalid" | "unavailable"; detail?: string; plan?: string }> {
+): Promise<{
+  ok: boolean;
+  reason?: "invalid" | "unavailable";
+  detail?: string;
+  plan?: string;
+  tier?: string;
+  allowedSlugs?: string[];
+  packIds?: string[];
+}> {
   try {
     const response = await fetch(LICENSE_VERIFY_URL, {
       method: "GET",
@@ -120,7 +141,18 @@ async function verifyMcpLicenseKey(
             : typeof data.tier === "string"
               ? data.tier
               : undefined;
-        return { ok: true, plan };
+        const tier = typeof data.tier === "string" ? data.tier : undefined;
+        const allowedSlugs = Array.isArray(data.allowedSlugs)
+          ? data.allowedSlugs.filter(
+              (slug): slug is string => typeof slug === "string" && slug.trim().length > 0,
+            )
+          : undefined;
+        const packIds = Array.isArray(data.packIds)
+          ? data.packIds.filter(
+              (id): id is string => typeof id === "string" && id.trim().length > 0,
+            )
+          : undefined;
+        return { ok: true, plan, tier, allowedSlugs, packIds };
       }
       return {
         ok: false,
@@ -304,6 +336,99 @@ const TOOL_DEFINITIONS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "search_compliance_bodies",
+    description:
+      "Discover curated official statutory bodies, financial/AML authorities, privacy regulators, AI governance frameworks (incl. EU AI Act Digital Omnibus dates), deadlines, recommended Crispr UI controls, and a web verification protocol for any profession + jurisdiction.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        profession: {
+          type: "string",
+          description: "Target profession or vertical (e.g. 'property management sales lettings', 'fintech', 'healthcare', 'legal').",
+        },
+        jurisdiction: {
+          type: "string",
+          description: "Target country or region code/name (e.g. 'IE', 'UK', 'US', 'EU', 'GLOBAL').",
+        },
+        includeAiGovernance: {
+          type: "boolean",
+          description: "Include cross-cutting AI governance regulators and frameworks (defaults to true).",
+        },
+        includeFinancial: {
+          type: "boolean",
+          description: "Include cross-cutting financial / AML regulators and obligations (defaults to true).",
+        },
+      },
+      required: ["profession", "jurisdiction"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "configure_compliance_monitor",
+    description:
+      "Generate Crispr RegWatch monitoring config (.crisprui/regwatch.config.json, .crisprui/compliance-rules.json, weekly GitHub Actions PR workflow, REGWATCH-LOG.md, and agent compliance instructions). Defaults to preview mode (writeFiles: false).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        profession: {
+          type: "string",
+          description: "Target profession or sector.",
+        },
+        jurisdiction: {
+          type: "string",
+          description: "Target country or region (e.g. 'IE', 'UK', 'US', 'EU', 'GLOBAL').",
+        },
+        cadence: {
+          type: "string",
+          enum: ["weekly", "daily", "monthly"],
+          description: "Sync schedule cadence (defaults to 'weekly', Mondays 07:00 UTC).",
+        },
+        targetDir: {
+          type: "string",
+          description: "Optional target project directory (defaults to current working directory).",
+        },
+        bodyIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional explicit list of regulatory body IDs to include from search_compliance_bodies.",
+        },
+        includeAiGovernance: {
+          type: "boolean",
+          description: "Include AI governance bodies (defaults to true).",
+        },
+        includeFinancial: {
+          type: "boolean",
+          description: "Include financial / AML bodies (defaults to true).",
+        },
+        writeFiles: {
+          type: "boolean",
+          description: "Set true to write all 5 files to disk. Defaults to false (preview returning generated paths and contents).",
+        },
+      },
+      required: ["profession", "jurisdiction"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "run_compliance_sync",
+    description:
+      "Check configured regulator updatesUrl feeds (with 5s timeout, ETag/Last-Modified/title fingerprinting), diff against .crisprui/regwatch-state.json, flag deadlines <= 400 days, refresh compliance-rules.json, and append to docs/compliance/REGWATCH-LOG.md.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        configPath: {
+          type: "string",
+          description: "Optional path to .crisprui/regwatch.config.json.",
+        },
+        offline: {
+          type: "boolean",
+          description: "When true, skip outbound HTTP fetches and perform an offline deadline/log check.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 function handleSearchComponents(args: Record<string, unknown>) {
@@ -421,6 +546,26 @@ async function handleInstallComponent(args: Record<string, unknown>) {
       };
     }
 
+    if (
+      Array.isArray(verification.allowedSlugs) &&
+      !verification.allowedSlugs.includes(meta.name)
+    ) {
+      return {
+        isError: false,
+        payload: {
+          locked: true,
+          error: "pack_upgrade_required",
+          slug: meta.name,
+          tier: "pro",
+          ...(verification.plan ? { plan: verification.plan } : {}),
+          ...(verification.packIds ? { packIds: verification.packIds } : {}),
+          allowedSlugs: verification.allowedSlugs,
+          checkoutUrl: CHECKOUT_URL,
+          hint: `Your active license${verification.plan ? ` (${verification.plan})` : ""} is scoped to ${verification.allowedSlugs.length} allowed slug(s) and does not include "${meta.name}". Upgrade to a full Pro license or add the matching Focused Pack at ${CHECKOUT_URL}.`,
+        },
+      };
+    }
+
     if (localItem) {
       return {
         isError: false,
@@ -450,15 +595,37 @@ async function handleInstallComponent(args: Record<string, unknown>) {
         signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
       });
       if (response.status === 401 || response.status === 402 || response.status === 403) {
+        let remoteErr: Record<string, unknown> | null = null;
+        try {
+          const text = await response.text();
+          if (text) {
+            const parsed = JSON.parse(text);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              remoteErr = parsed as Record<string, unknown>;
+            }
+          }
+        } catch {
+          remoteErr = null;
+        }
+        const remoteAllowedSlugs = Array.isArray(remoteErr?.allowedSlugs)
+          ? remoteErr.allowedSlugs.filter(
+              (s): s is string => typeof s === "string" && s.trim().length > 0,
+            )
+          : undefined;
+        const isPackUpgrade =
+          remoteErr?.error === "pack_upgrade_required" || Array.isArray(remoteAllowedSlugs);
         return {
           isError: false,
           payload: {
             locked: true,
-            error: "invalid_license_key",
+            error: isPackUpgrade ? "pack_upgrade_required" : "invalid_license_key",
             slug: meta.name,
             tier: "pro",
+            ...(remoteAllowedSlugs ? { allowedSlugs: remoteAllowedSlugs } : {}),
             checkoutUrl: CHECKOUT_URL,
-            hint: "License key is not authorized for this registry item.",
+            hint: isPackUpgrade
+              ? `Your active pack-scoped license does not include "${meta.name}". Upgrade at ${CHECKOUT_URL}.`
+              : "License key is not authorized for this registry item.",
           },
         };
       }
@@ -995,6 +1162,152 @@ async function handleMessage(rawLine: string): Promise<void> {
         return;
       }
 
+      if (toolName === "search_compliance_bodies") {
+        const profession = typeof args.profession === "string" ? args.profession.trim() : "";
+        const jurisdiction = typeof args.jurisdiction === "string" ? args.jurisdiction.trim() : "";
+        if (!profession || !jurisdiction) {
+          sendResponse(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: "Missing required string parameters: profession and jurisdiction",
+                }),
+              },
+            ],
+          });
+          return;
+        }
+        const result = searchComplianceBodies({
+          profession,
+          jurisdiction,
+          includeAiGovernance:
+            typeof args.includeAiGovernance === "boolean" ? args.includeAiGovernance : true,
+          includeFinancial:
+            typeof args.includeFinancial === "boolean" ? args.includeFinancial : true,
+        });
+        sendResponse(id, {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        });
+        return;
+      }
+
+      if (toolName === "configure_compliance_monitor") {
+        const profession = typeof args.profession === "string" ? args.profession.trim() : "";
+        const jurisdiction = typeof args.jurisdiction === "string" ? args.jurisdiction.trim() : "";
+        if (!profession || !jurisdiction) {
+          sendResponse(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: "Missing required string parameters: profession and jurisdiction",
+                }),
+              },
+            ],
+          });
+          return;
+        }
+        const rawCadence = typeof args.cadence === "string" ? args.cadence.toLowerCase() : "weekly";
+        if (rawCadence !== "weekly" && rawCadence !== "daily" && rawCadence !== "monthly") {
+          sendResponse(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: `Invalid cadence "${rawCadence}". Expected "weekly", "daily", or "monthly".`,
+                }),
+              },
+            ],
+          });
+          return;
+        }
+        const rawBodyIds = Array.isArray(args.bodyIds)
+          ? args.bodyIds.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+          : undefined;
+        let selectedBodies = undefined;
+        if (rawBodyIds && rawBodyIds.length > 0) {
+          const idSet = new Set(rawBodyIds);
+          selectedBodies = REGULATORY_BODIES.filter((b) => idSet.has(b.id));
+          if (selectedBodies.length === 0) {
+            sendResponse(id, {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    error: "None of the supplied bodyIds matched known regulatory bodies.",
+                    availableBodyIds: REGULATORY_BODIES.map((b) => b.id),
+                  }),
+                },
+              ],
+            });
+            return;
+          }
+        }
+        try {
+          const result = generateComplianceMonitorFiles({
+            profession,
+            jurisdiction,
+            cadence: rawCadence as WatchCadence,
+            targetDir: typeof args.targetDir === "string" && args.targetDir.trim() ? args.targetDir.trim() : process.cwd(),
+            bodies: selectedBodies,
+            includeAiGovernance:
+              typeof args.includeAiGovernance === "boolean" ? args.includeAiGovernance : true,
+            includeFinancial:
+              typeof args.includeFinancial === "boolean" ? args.includeFinancial : true,
+            writeFiles: args.writeFiles === true,
+          });
+          sendResponse(id, {
+            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          });
+        } catch (err) {
+          sendResponse(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: err instanceof Error ? err.message : String(err),
+                }),
+              },
+            ],
+          });
+        }
+        return;
+      }
+
+      if (toolName === "run_compliance_sync") {
+        try {
+          const result = await runComplianceSync({
+            configPath:
+              typeof args.configPath === "string" && args.configPath.trim()
+                ? args.configPath.trim()
+                : undefined,
+            offline: args.offline === true,
+          });
+          sendResponse(id, {
+            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          });
+        } catch (err) {
+          sendResponse(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: err instanceof Error ? err.message : String(err),
+                }),
+              },
+            ],
+          });
+        }
+        return;
+      }
+
       sendResponse(id, {
         isError: true,
         content: [
@@ -1021,6 +1334,20 @@ async function handleMessage(rawLine: string): Promise<void> {
                 "Opinionated anti-AI-slop design tokens, HITL approval gates, EU AI Act Art. 50 disclosure, and WCAG keyboard rules for AI coding agents.",
               mimeType: "text/markdown",
             },
+            {
+              uri: REGWATCH_DISCOVERY_SKILL_URI,
+              name: "Crispr RegWatch Discovery Skill",
+              description:
+                "Step-by-step discovery workflow for any profession + country covering sector regulators, financial/AML, privacy, AI governance legislation, and web verification protocol.",
+              mimeType: "text/markdown",
+            },
+            {
+              uri: REGWATCH_WEEKLY_SYNC_SKILL_URI,
+              name: "Crispr RegWatch Weekly Sync Skill",
+              description:
+                "Automated weekly compliance monitor setup, GitHub Actions cron + PR review workflow, rule/agent-instruction updates, and human legal sign-off protocol.",
+              mimeType: "text/markdown",
+            },
           ],
         });
       }
@@ -1030,16 +1357,21 @@ async function handleMessage(rawLine: string): Promise<void> {
     case "resources/read": {
       if (isNotification) return;
       const uri = typeof params.uri === "string" ? params.uri : "";
-      if (uri !== SKILL_URI) {
+      const skillMap: Record<string, string> = {
+        [SKILL_URI]: CRISPR_UX_SKILL_MD,
+        [REGWATCH_DISCOVERY_SKILL_URI]: CRISPR_REGWATCH_DISCOVERY_SKILL_MD,
+        [REGWATCH_WEEKLY_SYNC_SKILL_URI]: CRISPR_REGWATCH_WEEKLY_SYNC_SKILL_MD,
+      };
+      if (!Object.prototype.hasOwnProperty.call(skillMap, uri)) {
         sendError(id, -32002, `Resource not found: ${uri}`);
         return;
       }
       sendResponse(id, {
         contents: [
           {
-            uri: SKILL_URI,
+            uri,
             mimeType: "text/markdown",
-            text: CRISPR_UX_SKILL_MD,
+            text: skillMap[uri],
           },
         ],
       });
@@ -1066,7 +1398,8 @@ export function startMcpServer(): void {
 
   const maybeExit = () => {
     if (closed && pending === 0) {
-      process.exit(0);
+      // Allow Node.js to drain buffered stdio pipe output (>64KB) before exiting.
+      process.exitCode = 0;
     }
   };
 

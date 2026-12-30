@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CRISPR_VERSION = "0.2.0";
+export const CRISPR_VERSION = "0.3.0";
 export const DOCS_URL = "https://crisprui.dev";
 export const COMMERCIAL_URL = "https://crisprui.com";
 export const INSTALLER_URL = "https://crisprui.sh";
