@@ -1,0 +1,45 @@
+{
+  "name": "crisprui",
+  "version": "0.1.0",
+  "description": "CLI and stdio MCP server for Crispr UI — governed agentic React + Tailwind design system, A2UI schemas, and Agent UX auditing.",
+  "license": "MIT",
+  "homepage": "https://crisprui.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crisprui/crisprui.git"
+  },
+  "keywords": [
+    "react",
+    "tailwind",
+    "agentic-ui",
+    "mcp",
+    "a2ui",
+    "shadcn",
+    "design-system",
+    "ai-governance"
+  ],
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "crisprui": "./dist/cli.js",
+    "crisprui-mcp": "./dist/mcp-server.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/cli.js dist/mcp-server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.8.3"
+  }
+}

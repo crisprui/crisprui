@@ -1,0 +1,160 @@
+/* ============================================================================
+ * Crispr UI — Canonical Design Token Contract
+ * Themes: Crisp Day Light (:root / [data-theme="light"])
+ *         Precision Night Dark ([data-theme="dark"])
+ * ============================================================================ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --cr-bg: #f6f8fa;
+  --cr-surface: #ffffff;
+  --cr-surface-2: #eef2f6;
+  --cr-hover: rgba(15, 23, 42, 0.04);
+
+  /* Borders */
+  --cr-border: #dde3ea;
+  --cr-border-strong: #c5ced8;
+
+  /* Text hierarchy */
+  --cr-text: #0f172a;
+  --cr-text-2: #475569;
+  --cr-text-3: #64748b;
+
+  /* Surgical cyan brand accent */
+  --cr-accent: #0099ad;
+  --cr-accent-hover: #007d8f;
+  --cr-accent-soft: #e0f4f7;
+  --cr-accent-on: #ffffff;
+
+  /* Icon rail (always high-contrast crisp slate) */
+  --cr-rail-bg: #0b141c;
+  --cr-rail-fg: #8fa1b3;
+  --cr-rail-active-bg: #112a36;
+  --cr-rail-active-fg: #22d3ee;
+
+  /* Semantic governance states */
+  --cr-success: #047857;
+  --cr-success-bg: #ecfdf5;
+  --cr-warning: #b45309;
+  --cr-warning-bg: #fffbeb;
+  --cr-danger: #b91c1c;
+  --cr-danger-bg: #fef2f2;
+  --cr-info: #0369a1;
+  --cr-info-bg: #f0f9ff;
+
+  /* Shadows */
+  --cr-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --cr-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --cr-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+  /* Radii */
+  --cr-radius-sm: 4px;
+  --cr-radius-md: 6px;
+  --cr-radius-lg: 10px;
+  --cr-radius-xl: 14px;
+  --cr-radius-full: 9999px;
+
+  /* Shell geometry */
+  --cr-rail-w: 53px;
+  --cr-header-h: 53px;
+  --cr-workbar-w: 240px;
+  --cr-inspector-w: 280px;
+
+  /* Typography */
+  --cr-font-sans: "Instrument Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cr-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --cr-ease: cubic-bezier(0.2, 0, 0, 1);
+  --cr-duration-fast: 140ms;
+  --cr-duration-base: 220ms;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --cr-bg: #071017;
+  --cr-surface: #0b141c;
+  --cr-surface-2: #111d28;
+  --cr-hover: rgba(241, 245, 249, 0.05);
+
+  /* Borders */
+  --cr-border: #1a2733;
+  --cr-border-strong: #273949;
+
+  /* Text hierarchy */
+  --cr-text: #f1f5f9;
+  --cr-text-2: #94a3b8;
+  --cr-text-3: #64748b;
+
+  /* Surgical cyan brand accent */
+  --cr-accent: #22d3ee;
+  --cr-accent-hover: #06b6d4;
+  --cr-accent-soft: rgba(34, 211, 238, 0.12);
+  --cr-accent-on: #041016;
+
+  /* Icon rail */
+  --cr-rail-bg: #050b10;
+  --cr-rail-fg: #6b7f92;
+  --cr-rail-active-bg: #0d2430;
+  --cr-rail-active-fg: #22d3ee;
+
+  /* Semantic governance states */
+  --cr-success: #34d399;
+  --cr-success-bg: rgba(16, 185, 129, 0.12);
+  --cr-warning: #fbbf24;
+  --cr-warning-bg: rgba(245, 158, 11, 0.12);
+  --cr-danger: #f87171;
+  --cr-danger-bg: rgba(239, 68, 68, 0.14);
+  --cr-info: #38bdf8;
+  --cr-info-bg: rgba(56, 189, 248, 0.12);
+
+  /* Shadows */
+  --cr-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --cr-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --cr-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+html,
+body {
+  background-color: var(--cr-bg);
+  color: var(--cr-text);
+  font-family: var(--cr-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.cr-mono {
+  font-family: var(--cr-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cr-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle crisp scrollbars */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--cr-border-strong);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--cr-text-3);
+  background-clip: content-box;
+}
