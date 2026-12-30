@@ -10,6 +10,10 @@ import {
   CRISPR_UX_SKILL_MD,
   CRISPR_VERSION,
   DOCS_URL,
+  INDUSTRY_COMPLIANCE_PACKS,
+  INDUSTRY_COMPLIANCE_PACK_IDS,
+  type IndustryCompliancePack,
+  type IndustryCompliancePackId,
   REGISTRY_BASE_URL,
   type RegistryItemPayload,
   isValidSlug,
@@ -154,7 +158,7 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-interface AuditFinding {
+export interface AuditFinding {
   id: string;
   severity: "critical" | "high" | "medium" | "low";
   category:
@@ -164,11 +168,54 @@ interface AuditFinding {
     | "visual-slop"
     | "accessibility"
     | "security"
-    | "layout-shift";
+    | "layout-shift"
+    | "industry-compliance";
   message: string;
   evidence?: string;
   recommendation: string;
   recommendedSlugs: string[];
+  regulationRef?: string;
+  industryPack?: IndustryCompliancePackId;
+}
+
+export interface IndustryRuleCheck {
+  id: string;
+  regulationRef: string;
+  title: string;
+  status: "pass" | "finding" | "not_applicable";
+  recommendedSlugs: string[];
+}
+
+export interface RecommendedControlMeta {
+  slug: string;
+  title: string;
+  tier: "free" | "pro";
+  category: string;
+}
+
+export interface AuditAgentUxResult {
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F";
+  findingCount: number;
+  summary: string;
+  findings: AuditFinding[];
+  recommendedSlugs: string[];
+  skillResource: string;
+  industryPack: {
+    id: IndustryCompliancePackId;
+    name: string;
+    shortName: string;
+    industry: string;
+    regulationRef: string;
+    retentionYears: number;
+    defaultResidency: string;
+    jurisdictions: string[];
+    summary: string;
+    keyDates?: { label: string; date: string; reference: string }[];
+    checks: IndustryRuleCheck[];
+    recommendedControls: RecommendedControlMeta[];
+  } | null;
+  availableIndustryPacks: readonly IndustryCompliancePackId[];
 }
 
 const TOOL_DEFINITIONS = [
@@ -238,13 +285,19 @@ const TOOL_DEFINITIONS = [
   {
     name: "audit_agent_ux",
     description:
-      "Audit TSX/JSX agent UI code for missing governance rails (kill switch, HITL approval diffs, EU AI Act Art. 50 disclosure), AI-slop gradients, accessibility gaps, and unsafe HTML injection.",
+      "Audit TSX/JSX agent UI code for missing governance rails (kill switch, HITL approval diffs, EU AI Act Art. 50 disclosure), AI-slop gradients, accessibility gaps, unsafe HTML injection, and optional industry compliance pack rules (8 packs). Never leaks Pro source.",
     inputSchema: {
       type: "object",
       properties: {
         code: {
           type: "string",
           description: "TSX or JSX source code to inspect.",
+        },
+        industry: {
+          type: "string",
+          enum: [...INDUSTRY_COMPLIANCE_PACK_IDS],
+          description:
+            "Optional industry compliance pack ID to append sector-specific rules and recommended Crispr UI controls.",
         },
       },
       required: ["code"],
@@ -534,8 +587,19 @@ function firstMatchSnippet(code: string, regex: RegExp): string | undefined {
   return match[0].replace(/\s+/g, " ").trim().slice(0, 96);
 }
 
-function handleAuditAgentUx(args: Record<string, unknown>) {
-  const code = typeof args.code === "string" ? args.code : "";
+export function resolveIndustryPack(raw?: string | null): IndustryCompliancePack | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(INDUSTRY_COMPLIANCE_PACKS, normalized)) {
+    return INDUSTRY_COMPLIANCE_PACKS[normalized as IndustryCompliancePackId];
+  }
+  return null;
+}
+
+export function auditAgentUxCode(
+  code: string,
+  industryPackId?: IndustryCompliancePackId | null,
+): AuditAgentUxResult {
   const findings: AuditFinding[] = [];
 
   // 1. Unsafe raw HTML / dynamic code execution
@@ -674,6 +738,82 @@ function handleAuditAgentUx(args: Record<string, unknown>) {
     });
   }
 
+  // 9. Optional industry compliance pack rules
+  let industryPackMeta: AuditAgentUxResult["industryPack"] = null;
+  const pack = industryPackId ? INDUSTRY_COMPLIANCE_PACKS[industryPackId] : null;
+  if (pack) {
+    const checks: IndustryRuleCheck[] = [];
+    for (const rule of pack.auditRules) {
+      const triggerRegex = new RegExp(rule.triggerPattern, "i");
+      const passRegex = new RegExp(rule.passPattern, "i");
+      if (!triggerRegex.test(code)) {
+        checks.push({
+          id: rule.id,
+          regulationRef: rule.regulationRef,
+          title: rule.title,
+          status: "not_applicable",
+          recommendedSlugs: rule.recommendedSlugs,
+        });
+        continue;
+      }
+      if (passRegex.test(code)) {
+        checks.push({
+          id: rule.id,
+          regulationRef: rule.regulationRef,
+          title: rule.title,
+          status: "pass",
+          recommendedSlugs: rule.recommendedSlugs,
+        });
+        continue;
+      }
+      checks.push({
+        id: rule.id,
+        regulationRef: rule.regulationRef,
+        title: rule.title,
+        status: "finding",
+        recommendedSlugs: rule.recommendedSlugs,
+      });
+      findings.push({
+        id: rule.id,
+        severity: rule.severity,
+        category: "industry-compliance",
+        message: `[${pack.shortName} · ${rule.regulationRef}] ${rule.title}.`,
+        evidence: firstMatchSnippet(code, triggerRegex),
+        recommendation: rule.recommendation,
+        recommendedSlugs: rule.recommendedSlugs,
+        regulationRef: rule.regulationRef,
+        industryPack: pack.id,
+      });
+    }
+
+    const { items } = loadRegistryIndex();
+    const indexBySlug = new Map(items.map((item) => [item.name, item]));
+    const recommendedControls: RecommendedControlMeta[] = pack.recommendedSlugs.map((slug) => {
+      const item = indexBySlug.get(slug);
+      return {
+        slug,
+        title: item?.title ?? slug,
+        tier: item?.tier ?? "pro",
+        category: item?.category ?? "compliance",
+      };
+    });
+
+    industryPackMeta = {
+      id: pack.id,
+      name: pack.name,
+      shortName: pack.shortName,
+      industry: pack.industry,
+      regulationRef: pack.regulationRef,
+      retentionYears: pack.retentionYears,
+      defaultResidency: pack.defaultResidency,
+      jurisdictions: pack.jurisdictions,
+      summary: pack.summary,
+      ...(pack.keyDates ? { keyDates: pack.keyDates } : {}),
+      checks,
+      recommendedControls,
+    };
+  }
+
   const penalties: Record<AuditFinding["severity"], number> = {
     critical: 30,
     high: 20,
@@ -682,10 +822,15 @@ function handleAuditAgentUx(args: Record<string, unknown>) {
   };
   const totalPenalty = findings.reduce((sum, f) => sum + penalties[f.severity], 0);
   const score = Math.max(0, 100 - totalPenalty);
-  const grade =
+  const grade: AuditAgentUxResult["grade"] =
     score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : score >= 40 ? "D" : "F";
 
-  const recommendedSlugs = [...new Set(findings.flatMap((f) => f.recommendedSlugs))];
+  const recommendedSlugs = [
+    ...new Set([
+      ...findings.flatMap((f) => f.recommendedSlugs),
+      ...(pack ? pack.recommendedSlugs : []),
+    ]),
+  ];
 
   return {
     score,
@@ -693,12 +838,34 @@ function handleAuditAgentUx(args: Record<string, unknown>) {
     findingCount: findings.length,
     summary:
       findings.length === 0
-        ? "No obvious governance, AI-slop, accessibility, or safety issues detected."
-        : `Found ${findings.length} UX/governance ${findings.length === 1 ? "issue" : "issues"} (score ${score}/100, grade ${grade}).`,
+        ? `No obvious governance, AI-slop, accessibility, or safety issues detected${pack ? ` (pack: ${pack.id})` : ""}.`
+        : `Found ${findings.length} UX/governance ${findings.length === 1 ? "issue" : "issues"} (score ${score}/100, grade ${grade}${pack ? `, pack: ${pack.id}` : ""}).`,
     findings,
     recommendedSlugs,
     skillResource: SKILL_URI,
+    industryPack: industryPackMeta,
+    availableIndustryPacks: INDUSTRY_COMPLIANCE_PACK_IDS,
   };
+}
+
+function handleAuditAgentUx(args: Record<string, unknown>):
+  | { isError: true; payload: Record<string, unknown> }
+  | { isError: false; payload: AuditAgentUxResult } {
+  const code = typeof args.code === "string" ? args.code : "";
+  if (typeof args.industry === "string" && args.industry.trim()) {
+    const pack = resolveIndustryPack(args.industry);
+    if (!pack) {
+      return {
+        isError: true,
+        payload: {
+          error: `Unknown industry compliance pack "${args.industry}".`,
+          availableIndustryPacks: INDUSTRY_COMPLIANCE_PACK_IDS,
+        },
+      };
+    }
+    return { isError: false, payload: auditAgentUxCode(code, pack.id) };
+  }
+  return { isError: false, payload: auditAgentUxCode(code, null) };
 }
 
 function sendResponse(id: string | number | null, result: unknown) {
@@ -820,9 +987,10 @@ async function handleMessage(rawLine: string): Promise<void> {
           });
           return;
         }
-        const result = handleAuditAgentUx(args);
+        const { isError, payload } = handleAuditAgentUx(args);
         sendResponse(id, {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          ...(isError ? { isError: true } : {}),
+          content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
         });
         return;
       }

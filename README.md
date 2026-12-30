@@ -3,7 +3,7 @@
 MIT-licensed foundational tokens, UI primitives, governance badges, CLI, and stdio MCP server for **Crispr UI** — the governed agentic React + Tailwind design system.
 
 - Docs & Registry: [https://crisprui.dev](https://crisprui.dev)
-- Commercial Pro (77 additional blocks & workspaces): [https://crisprui.com](https://crisprui.com)
+- Commercial Pro (220 additional Pro blocks & workspaces, 232 total, 8 industry compliance packs): [https://crisprui.com](https://crisprui.com)
 - Installer & Agent Skill: [https://crisprui.sh](https://crisprui.sh)
 - Repository: [https://github.com/crisprui/crisprui](https://github.com/crisprui/crisprui)
 
@@ -32,6 +32,7 @@ The `cli/` directory contains the MIT-licensed `crisprui` npm package (CLI + std
 npx crisprui init --template nextjs
 npx crisprui list --tier free
 npx crisprui add button badge panel tabs ai-disclosure-banner
+npx crisprui audit ./src --industry eu-ai-act
 npx crisprui mcp
 ```
 

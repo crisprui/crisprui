@@ -6,6 +6,7 @@ import {
   COMMERCIAL_URL,
   CRISPR_VERSION,
   DOCS_URL,
+  INDUSTRY_COMPLIANCE_PACK_IDS,
   INSTALLER_URL,
   REGISTRY_BASE_URL,
   type RegistryItemPayload,
@@ -13,7 +14,12 @@ import {
   loadLocalRegistryItem,
   loadRegistryIndex,
 } from "./catalog.js";
-import { startMcpServer } from "./mcp-server.js";
+import {
+  type AuditAgentUxResult,
+  auditAgentUxCode,
+  resolveIndustryPack,
+  startMcpServer,
+} from "./mcp-server.js";
 
 const FREE_SLUGS = new Set([
   "tokens",
@@ -221,6 +227,10 @@ Usage:
   crisprui auth --logout                    Remove saved license key from ~/.crisprui/license
   crisprui add <slug...> [--dir <path>] [--license-key <key>] [--local-dev]
                                             Install component(s) into components/crispr/
+  crisprui audit [path] [--industry <pack>] [--json]
+                                            Audit TSX/JSX files for governance, UX & compliance pack rules
+                                            Packs: ${INDUSTRY_COMPLIANCE_PACK_IDS.join(", ")}
+                                            (defaults to eu-ai-act when omitted)
   crisprui mcp                              Start the stdio MCP server
   crisprui --help                           Show this help message
   crisprui --version                        Show CLI version
@@ -586,6 +596,177 @@ async function handleAdd(args: string[]): Promise<void> {
   }
 }
 
+const AUDIT_SKIP_DIRS = new Set([
+  "node_modules",
+  "dist",
+  ".git",
+  ".next",
+  "build",
+  "coverage",
+  "out",
+  ".turbo",
+]);
+
+function collectAuditFiles(targetPath: string): string[] {
+  const stat = fs.statSync(targetPath);
+  if (stat.isFile()) {
+    return [targetPath];
+  }
+  const results: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!AUDIT_SKIP_DIRS.has(entry.name)) {
+          walk(path.join(dir, entry.name));
+        }
+        continue;
+      }
+      if (entry.isFile() && /\.(?:tsx|jsx)$/i.test(entry.name)) {
+        results.push(path.join(dir, entry.name));
+      }
+    }
+  };
+  walk(targetPath);
+  return results.sort();
+}
+
+function handleAudit(args: string[]): void {
+  const asJson = args.includes("--json");
+  const rawIndustry = extractFlagValue(args, "--industry");
+  const pack = rawIndustry ? resolveIndustryPack(rawIndustry) : resolveIndustryPack("eu-ai-act");
+
+  if (!pack) {
+    console.error(`Unknown --industry pack "${rawIndustry}".`);
+    console.error(`Supported packs: ${INDUSTRY_COMPLIANCE_PACK_IDS.join(", ")}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  let targetArg = ".";
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === "--industry") {
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("-")) continue;
+    targetArg = arg;
+    break;
+  }
+
+  const targetPath = path.resolve(process.cwd(), targetArg);
+  if (!fs.existsSync(targetPath)) {
+    console.error(`Audit target not found: ${targetArg}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const files = collectAuditFiles(targetPath);
+  const fileResults: { file: string; result: AuditAgentUxResult }[] = files.map((filePath) => {
+    const rel = path.relative(process.cwd(), filePath) || path.basename(filePath);
+    const code = fs.readFileSync(filePath, "utf8");
+    return { file: rel, result: auditAgentUxCode(code, pack.id) };
+  });
+
+  const baselineMeta = auditAgentUxCode("", pack.id).industryPack!;
+  const allFindings = fileResults.flatMap((entry) =>
+    entry.result.findings.map((finding) => ({ file: entry.file, ...finding })),
+  );
+  const aggregateScore =
+    fileResults.length > 0
+      ? Math.round(fileResults.reduce((sum, entry) => sum + entry.result.score, 0) / fileResults.length)
+      : 100;
+  const aggregateGrade =
+    aggregateScore >= 90
+      ? "A"
+      : aggregateScore >= 75
+        ? "B"
+        : aggregateScore >= 60
+          ? "C"
+          : aggregateScore >= 40
+            ? "D"
+            : "F";
+
+  const checkStatusRank = { finding: 3, pass: 2, not_applicable: 1 } as const;
+  const aggregatedChecks = baselineMeta.checks.map((check) => {
+    let best: "pass" | "finding" | "not_applicable" = "not_applicable";
+    for (const entry of fileResults) {
+      const match = entry.result.industryPack?.checks.find((c) => c.id === check.id);
+      if (match && checkStatusRank[match.status] > checkStatusRank[best]) {
+        best = match.status;
+      }
+    }
+    return { ...check, status: best };
+  });
+
+  if (asJson) {
+    console.log(
+      JSON.stringify(
+        {
+          version: CRISPR_VERSION,
+          target: targetArg,
+          filesScanned: files.length,
+          score: aggregateScore,
+          grade: aggregateGrade,
+          findingCount: allFindings.length,
+          industryPack: {
+            ...baselineMeta,
+            checks: aggregatedChecks,
+          },
+          findings: allFindings,
+          files: fileResults,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  console.log(`Crispr UI Agent UX Audit v${CRISPR_VERSION}`);
+  console.log(`Target:   ${targetArg} (${files.length} ${files.length === 1 ? "file" : "files"} scanned)`);
+  console.log(`Industry: ${pack.id} — ${pack.name} (${pack.regulationRef})`);
+  console.log(`Defaults: Retention ${pack.retentionYears}y · Residency: ${pack.defaultResidency}`);
+  if (pack.keyDates && pack.keyDates.length > 0) {
+    console.log(
+      `Dates:    ${pack.keyDates.map((d) => `${d.reference} (${d.date})`).join(" · ")}`,
+    );
+  }
+  console.log(`Score:    ${aggregateScore}/100 (Grade ${aggregateGrade}) · ${allFindings.length} finding(s)`);
+
+  if (files.length === 0) {
+    console.log(`\nNo .tsx or .jsx files found under ${targetArg}.`);
+  } else if (allFindings.length === 0) {
+    console.log("\nNo governance, AI-slop, accessibility, safety, or pack issues detected.");
+  } else {
+    console.log("\nFindings:");
+    for (const finding of allFindings) {
+      const refTag = finding.regulationRef ? ` [${finding.regulationRef}]` : "";
+      console.log(`  [${finding.severity.toUpperCase()}] ${finding.file} — ${finding.id}${refTag}`);
+      console.log(`    ${finding.message}`);
+      if (finding.evidence) {
+        console.log(`    evidence: ${finding.evidence}`);
+      }
+      console.log(`    fix: ${finding.recommendation}`);
+    }
+  }
+
+  console.log(`\nIndustry Pack Checks (${pack.id}):`);
+  for (const check of aggregatedChecks) {
+    const label =
+      check.status === "pass" ? "PASS   " : check.status === "finding" ? "FINDING" : "N/A    ";
+    console.log(`  [${label}] ${check.regulationRef} — ${check.title}`);
+  }
+
+  console.log(`\nRecommended Crispr UI Controls (${pack.id}):`);
+  for (const control of baselineMeta.recommendedControls) {
+    const tierLabel = control.tier === "free" ? "MIT" : "PRO";
+    console.log(`  - ${control.slug.padEnd(36)} [${tierLabel}]  ${control.category}`);
+  }
+  console.log(`\nInstall free controls: npx crisprui add autonomy-badge ai-disclosure-banner`);
+  console.log(`Pro licensing:         ${CHECKOUT_URL}`);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -612,6 +793,9 @@ async function main(): Promise<void> {
       return;
     case "add":
       await handleAdd(args.slice(1));
+      return;
+    case "audit":
+      handleAudit(args.slice(1));
       return;
     case "mcp":
       startMcpServer();
