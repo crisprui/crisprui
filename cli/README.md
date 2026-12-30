@@ -1,6 +1,6 @@
 # crisprui
 
-CLI and stdio MCP server (`v0.3.0`) for **Crispr UI** — a governed agentic React + Tailwind design system with design tokens, HITL oversight rails, A2UI v1.0 schemas, industry-aware Agent UX auditing, and **Crispr RegWatch** regulatory discovery & weekly sync across **232 registry items** (`12` MIT free · `220` Pro — `108` core · `34` modules · `32` pages · `55` workspaces · `8` industry compliance packs).
+CLI and stdio MCP server (`v0.4.0`) for **Crispr UI** — a governed agentic React + Tailwind design system with design tokens, HITL oversight rails, A2UI v1.0 schemas, industry-aware Agent UX auditing, and **Crispr RegWatch** regulatory discovery & weekly sync across **256 registry items** (`12` MIT free · `244` Pro — `108` core · `39` modules · `35` pages · `71` workspaces · `8` Focused Vertical Packs · `8` industry compliance packs).
 
 ## Links
 
@@ -21,7 +21,7 @@ npx crisprui init
 npx crisprui init --template nextjs
 npx crisprui init --template vite
 
-# Browse the 232-item registry (12 MIT free, 220 Pro)
+# Browse the 256-item registry (12 MIT free, 244 Pro)
 npx crisprui list
 npx crisprui list --tier free
 npx crisprui list --tier pro --json
@@ -61,7 +61,7 @@ npx crisprui mcp
 - `supply-chain-trade` — OFAC/EU sanctions holds, EU 2021/821 dual-use checks, CBAM/CSDDD due diligence
 - `regulated-property` — Client-money segregation, deposit protection, statutory notice timers, fair leasing
 
-## Licensing: 12 Free MIT Items vs 220 Pro Items
+## Licensing: 12 Free MIT Items vs 244 Pro Items
 
 This CLI/MCP package (`crisprui`) and the 12 foundational registry items are **MIT-licensed**:
 
@@ -78,7 +78,7 @@ This CLI/MCP package (`crisprui`) and the 12 foundational registry items are **M
 11. `autonomy-badge` — Standardized `L0`–`L5` autonomy indicator
 12. `ai-disclosure-banner` — EU AI Act Article 50 transparency banner
 
-The remaining **220 registry items** (`98` core oversight/shell/compliance/telemetry/data components, `1` mock runtime library, `34` composable modules, `32` single-page templates, and `55` full workspaces) require either a **Focused Pack (`$79–$99`)** or a full commercial **Crispr UI Pro** license from [https://crisprui.com/#pricing](https://crisprui.com/#pricing). Pack-scoped license keys receive structured `pack_upgrade_required` + `allowedSlugs` responses when requesting items outside their pack scope.
+The remaining **244 registry items** (`98` core oversight/shell/compliance/telemetry/data components, `1` mock runtime library, `39` composable modules, `35` single-page templates, and `71` full workspaces across AI Ops + Logistics/3PL, Wholesale B2B/B2C Commerce, Recruitment/Staffing, Architecture CAD/BIM, and Property & Maintenance) require either one of **8 Focused Vertical Packs (`$79–$99`)** or a full commercial **Crispr UI Pro** license from [https://crisprui.com/#pricing](https://crisprui.com/#pricing). Pack-scoped license keys receive structured `pack_upgrade_required` + `allowedSlugs` responses when requesting items outside their pack scope.
 
 ## Crispr RegWatch
 
@@ -121,7 +121,7 @@ Binary alias: `crisprui-mcp`.
 
 | Tool | Purpose |
 | --- | --- |
-| `search_components` | Search all 232 free & Pro components, modules, pages, and workspaces by keyword, category, or tier. |
+| `search_components` | Search all 256 free & Pro components, modules, pages, and workspaces by keyword, category, or tier. |
 | `install_component` | Retrieve source files and install metadata for free items, or verified Pro items with a valid license key. Returns a structured `pro_license_required` / `invalid_license_key` payload without leaking Pro source when unauthorized. |
 | `get_a2ui_catalog` | Return declarative A2UI v1.0 JSON Schema descriptors for whitelisted Crispr UI components. |
 | `audit_agent_ux` | Audit TSX/JSX code for missing kill switches, HITL approval gates, EU AI Act Art. 50 disclosure, AI-slop gradients, accessibility gaps, unsafe HTML injection, and optional `industry` compliance pack rules (8 packs). Never leaks Pro source. |

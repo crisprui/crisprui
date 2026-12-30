@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CRISPR_VERSION = "0.3.0";
+export const CRISPR_VERSION = "0.4.0";
 export const DOCS_URL = "https://crisprui.dev";
 export const COMMERCIAL_URL = "https://crisprui.com";
 export const INSTALLER_URL = "https://crisprui.sh";
@@ -2661,6 +2661,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "agency-worker-today-workspace",
+    "type": "registry:block",
+    "title": "Agency Worker Today Portal",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "6-language agency worker portal with route estimates, arrival hint fallback, hours queries, holidays, and incidents.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/AgencyWorkerTodayWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "agent-observability-workspace",
     "type": "registry:block",
     "title": "Agent Observability Workspace",
@@ -2721,6 +2741,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "architectural-tour-player-workspace",
+    "type": "registry:block",
+    "title": "Architectural Tour Player",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Guided architectural walkthrough with 5 SVG scenes, FOV/exposure/sun grading, callouts, and SHA-256 manifest.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/ArchitecturalTourPlayerWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "audit-sampling-bench-workspace",
     "type": "registry:block",
     "title": "Audit Sampling Bench Workspace",
@@ -2736,6 +2776,46 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/AuditSamplingBenchWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "bim-layer-analysis-workspace",
+    "type": "registry:block",
+    "title": "BIM & CAD Layer Analysis Viewer",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Interactive IFC/DWG layer viewer with Plan/Elevation/Daylight Grid modes, live sun-path shadows, and element inspector.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/BimLayerAnalysisWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "client-money-trust-ledger-workspace",
+    "type": "registry:block",
+    "title": "Client Money Trust Ledger",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Segregated client-account cashbook with lodgement batching, landlord disbursements, fee/tax splits, and bank match.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/ClientMoneyTrustLedgerWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -2804,7 +2884,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "title": "Contract Redline Review Workspace",
     "category": "workspace",
     "tier": "pro",
-    "description": "Clause-by-clause legal redline desk mapping vendor edits to Playbook §4.2, GDPR Art. 28/33, DORA Art. 19, and EU AI Act obligations with fallback drafts.",
+    "description": "Clause-by-clause legal redline desk mapping vendor edits to Playbook \u00a74.2, GDPR Art. 28/33, DORA Art. 19, and EU AI Act obligations with fallback drafts.",
     "dependencies": [
       "clsx",
       "lucide-react",
@@ -2814,6 +2894,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/ContractRedlineReviewWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "curated-buyer-portal-workspace",
+    "type": "registry:block",
+    "title": "Curated Buyer Order Portal",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Split-mode merchant lookbook editor and token-gated private buyer order portal with SHA-256 price lock and cart.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/CuratedBuyerPortalWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -2892,6 +2992,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/DocStudioWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "driver-today-portal-workspace",
+    "type": "registry:block",
+    "title": "Driver Today Shift Portal",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Responsive 6-language driver shift portal with arrival check-ins, POD signature capture, and support composer.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/DriverTodayPortalWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -3075,6 +3195,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "fleet-tachograph-compliance-workspace",
+    "type": "registry:block",
+    "title": "Fleet & Tachograph Compliance",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "CVRT maintenance schedule and EC 561/2006 driving-hours infringement console with acknowledgement sign-off and exports.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/FleetTachographComplianceWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "front-desk-router-workspace",
     "type": "registry:block",
     "title": "Front Desk Router Workspace",
@@ -3088,6 +3228,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/FrontDeskRouterWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "haulage-command-workspace",
+    "type": "registry:block",
+    "title": "Haulage Command HQ Workspace",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "3-pane freight dispatch HQ with manifests, auto-dispatch route optimizer, stop timelines, and exception drawer.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/HaulageCommandWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -3166,6 +3326,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/IntakeTriageWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "maintenance-contractor-dispatch-workspace",
+    "type": "registry:block",
+    "title": "Maintenance & Contractor Dispatch",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Tenant issue triage inbox with SLA timers, landlord spend-threshold gate, contractor quotes, and dispatch tracker.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/MaintenanceContractorDispatchWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -3342,6 +3522,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/PromptOpsWorkbenchWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "property-lease-lifecycle-workspace",
+    "type": "registry:block",
+    "title": "Property Lease Lifecycle Desk",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Portfolio tenancy register tracking term extensions, rent-review cap checks, statutory notice timers, and lease actions.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/PropertyLeaseLifecycleWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -3541,6 +3741,46 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "staffing-shift-command-workspace",
+    "type": "registry:block",
+    "title": "Staffing Shift Command (8-Desk)",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "8-desk staffing command board with shift urgency queue, eligible worker matcher, and Offer vs Confirmed split.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/StaffingShiftCommandWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "supplier-invoice-matching-workspace",
+    "type": "registry:block",
+    "title": "Supplier Invoice Matching Workbench",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "3-way PO, GRN, and supplier invoice matching with variance flags, landed-cost allocation, and customer billing sign-off.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/SupplierInvoiceMatchingWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "supply-chain-exception-workspace",
     "type": "registry:block",
     "title": "Supply Chain Exception Control",
@@ -3601,6 +3841,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "timesheet-payroll-reconciliation-workspace",
+    "type": "registry:block",
+    "title": "Timesheet & Payroll Reconciliation",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Pay/charge rate reconciliation separating Client Approved, Payroll Released, and Paid states with cutoff triage.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/TimesheetPayrollReconciliationWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "tracker-seek-page",
     "type": "registry:block",
     "title": "Tracker Seek Page",
@@ -3614,6 +3874,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/TrackerSeekPage.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "trade-sales-credit-desk-workspace",
+    "type": "registry:block",
+    "title": "Trade Sales & Credit Control Desk",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Wholesale quotes, orders, reorders, RMA returns, and buyer credit exposure desk with hold/release approvals.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/TradeSalesCreditDeskWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -3697,6 +3977,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "warehouse-pallet-billing-workspace",
+    "type": "registry:block",
+    "title": "3PL Warehouse & Pallet Billing",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "3PL pallet rack utilization ledger, handling tariffs, storage quote simulator, and self-bill variance reconciliation.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/WarehousePalletBillingWorkspace.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "watchtower-calendar-page",
     "type": "registry:block",
     "title": "Watchtower Calendar Page",
@@ -3710,6 +4010,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/workspaces/WatchtowerCalendarPage.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "wholesale-catalogue-studio-workspace",
+    "type": "registry:block",
+    "title": "Wholesale Catalogue Studio",
+    "category": "workspace",
+    "tier": "pro",
+    "description": "Multi-variant B2B/B2C SKU catalogue studio with colour swatches, MOQ tiers, CSV importer diff, and margin calculator.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/workspaces/WholesaleCatalogueStudioWorkspace.tsx",
         "type": "registry:block"
       }
     ]
@@ -3795,12 +4115,32 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "carrier-intake-rule-builder-module",
+    "type": "registry:block",
+    "title": "Carrier Intake Rule Builder",
+    "category": "module",
+    "tier": "pro",
+    "description": "Visual transport-order PDF field marker with clickable bounding boxes, regex tester, equivalence matrix, and JSON export.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/modules/CarrierIntakeRuleBuilderModule.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "command-palette-module",
     "type": "registry:block",
     "title": "Command Palette Module",
     "category": "module",
     "tier": "pro",
-    "description": "Embedded and modal fuzzy ⌘K command launcher with scoped groups, recent commands, keyboard navigation, and receipts.",
+    "description": "Embedded and modal fuzzy \u2318K command launcher with scoped groups, recent commands, keyboard navigation, and receipts.",
     "dependencies": [
       "clsx",
       "lucide-react",
@@ -4155,6 +4495,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "pod-document-scanner-module",
+    "type": "registry:block",
+    "title": "POD Document Scanner Module",
+    "category": "module",
+    "tier": "pro",
+    "description": "POD/CMR capture module with draggable SVG perspective corner-crop, enhance filters, PDF batching, and offline retry.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/modules/PodDocumentScannerModule.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "policy-rule-editor-module",
     "type": "registry:block",
     "title": "Policy Rule Editor",
@@ -4175,6 +4535,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "product-photo-studio-module",
+    "type": "registry:block",
+    "title": "Product Photo Studio Module",
+    "category": "module",
+    "tier": "pro",
+    "description": "Batch SKU photo editor with crop ratios, upright leveling, background cleanup, AVIF/WebP compression, and publish queue.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/modules/ProductPhotoStudioModule.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "prompt-playground-diff-module",
     "type": "registry:block",
     "title": "Prompt Playground & Diff",
@@ -4190,6 +4570,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/modules/PromptPlaygroundDiffModule.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
+    "name": "property-inspection-studio-module",
+    "type": "registry:block",
+    "title": "Property Inspection Studio Module",
+    "category": "module",
+    "tier": "pro",
+    "description": "Room-by-room condition checklist builder with defects, photo slots, remediation log, and safety cert refresh register.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/modules/PropertyInspectionStudioModule.tsx",
         "type": "registry:block"
       }
     ]
@@ -4395,6 +4795,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "worker-credential-compliance-module",
+    "type": "registry:block",
+    "title": "Worker Credential Compliance Module",
+    "category": "module",
+    "tier": "pro",
+    "description": "Right-to-work verification, restricted-doc lock audit, cert supersession timeline, and expiring shift impact cascade.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/modules/WorkerCredentialComplianceModule.tsx",
+        "type": "registry:block"
+      }
+    ]
+  },
+  {
     "name": "active-sessions-security-page",
     "type": "registry:page",
     "title": "Active Sessions & Security Page",
@@ -4420,7 +4840,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "title": "Agent Catalog Marketplace Page",
     "category": "page",
     "tier": "pro",
-    "description": "Internal enterprise agent directory filtering L1–L4 autonomy levels and risk tiers with capability previews, owners, and deployment request gates.",
+    "description": "Internal enterprise agent directory filtering L1\u2013L4 autonomy levels and risk tiers with capability previews, owners, and deployment request gates.",
     "dependencies": [
       "clsx",
       "lucide-react",
@@ -4495,6 +4915,26 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   },
   {
+    "name": "b2c-storefront-checkout-page",
+    "type": "registry:page",
+    "title": "B2C/B2B Storefront & Checkout Page",
+    "category": "page",
+    "tier": "pro",
+    "description": "Quick-order storefront toggling B2C/B2B VAT pricing, colour/size swatches, slide-over cart, and verified SHA-256 checkout.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/pages/B2cStorefrontCheckoutPage.tsx",
+        "type": "registry:page"
+      }
+    ]
+  },
+  {
     "name": "billing-token-usage-page",
     "type": "registry:page",
     "title": "Billing & Token Usage Page",
@@ -4510,6 +4950,46 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "files": [
       {
         "path": "components/crispr/pages/BillingTokenUsagePage.tsx",
+        "type": "registry:page"
+      }
+    ]
+  },
+  {
+    "name": "candidate-job-board-portal-page",
+    "type": "registry:page",
+    "title": "Candidate Job Board & Client Portal",
+    "category": "page",
+    "tier": "pro",
+    "description": "Dual-mode 6-language job board and application drawer paired with a client staff-request intake estimator.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/pages/CandidateJobBoardPortalPage.tsx",
+        "type": "registry:page"
+      }
+    ]
+  },
+  {
+    "name": "client-deliverable-pack-page",
+    "type": "registry:page",
+    "title": "Client Deliverable Pack Page",
+    "category": "page",
+    "tier": "pro",
+    "description": "Shareable architectural deliverable portal with Analysis/Photoreal toggle, SHA-256 revision register, and sign-off.",
+    "dependencies": [
+      "clsx",
+      "lucide-react",
+      "tailwind-merge"
+    ],
+    "registryDependencies": [],
+    "files": [
+      {
+        "path": "components/crispr/pages/ClientDeliverablePackPage.tsx",
         "type": "registry:page"
       }
     ]
@@ -4837,10 +5317,10 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
   {
     "name": "record-detail360-page",
     "type": "registry:page",
-    "title": "Record Detail 360° Page",
+    "title": "Record Detail 360\u00b0 Page",
     "category": "page",
     "tier": "pro",
-    "description": "Master record 360° page with sticky header, KPI strip, 5 tabbed views, and collapsible Notes & Custodian sidebar.",
+    "description": "Master record 360\u00b0 page with sticky header, KPI strip, 5 tabbed views, and collapsible Notes & Custodian sidebar.",
     "dependencies": [
       "clsx",
       "lucide-react",
@@ -5035,6 +5515,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     ]
   }
 ];
+
 
 export const BASELINE_CATALOG: RegistryIndexItem[] = FALLBACK_REGISTRY_ITEMS;
 

@@ -1,9 +1,9 @@
 # Crispr UI (Open-Source Core)
 
-MIT-licensed foundational tokens, UI primitives, governance badges, CLI, **Crispr RegWatch**, and stdio MCP server (`v0.3.0`) for **Crispr UI** — the governed agentic React + Tailwind design system.
+MIT-licensed foundational tokens, UI primitives, governance badges, CLI, **Crispr RegWatch**, and stdio MCP server (`v0.4.0`) for **Crispr UI** — the governed agentic React + Tailwind design system.
 
 - Docs & Registry: [https://crisprui.dev](https://crisprui.dev)
-- Commercial Pro & Focused Packs ($79–$99; 220 additional blocks & workspaces, 232 total, 8 industry compliance packs): [https://crisprui.com/#pricing](https://crisprui.com/#pricing)
+- Commercial Pro & 8 Focused Vertical Packs ($79–$99; 244 additional blocks & vertical platform workspaces, 256 total, 8 industry compliance packs): [https://crisprui.com/#pricing](https://crisprui.com/#pricing)
 - Installer & Agent Skill: [https://crisprui.sh](https://crisprui.sh)
 - Repository: [https://github.com/crisprui/crisprui](https://github.com/crisprui/crisprui)
 
@@ -24,7 +24,7 @@ MIT-licensed foundational tokens, UI primitives, governance badges, CLI, **Crisp
 | `autonomy-badge` | `components/crispr/AutonomyBadge.tsx` |
 | `ai-disclosure-banner` | `components/crispr/AIDisclosureBanner.tsx` |
 
-The `cli/` directory contains the MIT-licensed `crisprui` npm package (`v0.3.0` — CLI + stdio MCP server + A2UI schema catalog + Agent UX auditor + **Crispr RegWatch** discovery & weekly sync).
+The `cli/` directory contains the MIT-licensed `crisprui` npm package (`v0.4.0` — CLI + stdio MCP server + A2UI schema catalog + Agent UX auditor + **Crispr RegWatch** discovery & weekly sync).
 
 ## Quick Start
 

@@ -1,6 +1,6 @@
 {
   "name": "crisprui",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "CLI and stdio MCP server for Crispr UI — governed agentic React + Tailwind design system, A2UI schemas, and Agent UX auditing.",
   "license": "MIT",
   "homepage": "https://crisprui.dev",
