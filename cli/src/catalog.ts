@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CRISPR_VERSION = "0.4.0";
+export const CRISPR_VERSION = "0.4.1";
 export const DOCS_URL = "https://crisprui.dev";
 export const COMMERCIAL_URL = "https://crisprui.com";
 export const INSTALLER_URL = "https://crisprui.sh";
@@ -584,7 +584,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Approval Diff Gate",
     "category": "oversight",
-    "tier": "pro",
+    "tier": "free",
     "description": "Human-in-the-loop approval gate with before/after diffs, risk tier, cost estimate, and rejection rationale.",
     "dependencies": [
       "lucide-react"
@@ -666,7 +666,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Audit Ledger Row",
     "category": "compliance",
-    "tier": "pro",
+    "tier": "free",
     "description": "Single immutable audit row with actor, action, policy outcome, timestamp, and hash.",
     "dependencies": [
       "lucide-react"
@@ -867,7 +867,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Citation Chip",
     "category": "compliance",
-    "tier": "pro",
+    "tier": "free",
     "description": "Inline provenance chip linking agent assertions to source records.",
     "dependencies": [
       "lucide-react"
@@ -986,7 +986,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Confidence Meter",
     "category": "telemetry",
-    "tier": "pro",
+    "tier": "free",
     "description": "Determinate confidence bar with tabular percentage readout and threshold tones.",
     "dependencies": [
       "lucide-react"
@@ -1323,7 +1323,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Global Circuit Breaker",
     "category": "oversight",
-    "tier": "pro",
+    "tier": "free",
     "description": "Emergency kill switch halting active agent runs with operator attribution and confirmed reset.",
     "dependencies": [
       "lucide-react"
@@ -1384,7 +1384,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Human Oversight Sign-off",
     "category": "oversight",
-    "tier": "pro",
+    "tier": "free",
     "description": "Formal human-in-the-loop sign-off panel requiring attestation checkboxes and capturing an auditable approval or rejection receipt.",
     "dependencies": [
       "lucide-react"
@@ -1463,7 +1463,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Inline Diff",
     "category": "oversight",
-    "tier": "pro",
+    "tier": "free",
     "description": "Compact before/after field diff strip for reviewing proposed mutations.",
     "dependencies": [
       "lucide-react"
@@ -1988,7 +1988,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Radial Action Menu",
     "category": "shell",
-    "tier": "pro",
+    "tier": "free",
     "description": "Viewport-clamped orbital quick-action menu with arrow, shortcut, Enter/Space, and Esc navigation.",
     "dependencies": [
       "lucide-react"
@@ -2008,7 +2008,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Reasoning Accordion",
     "category": "compliance",
-    "tier": "pro",
+    "tier": "free",
     "description": "Collapsible reasoning trace drawer that auto-collapses when agent execution completes.",
     "dependencies": [
       "lucide-react"
@@ -2408,7 +2408,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Token Cost Pill",
     "category": "telemetry",
-    "tier": "pro",
+    "tier": "free",
     "description": "Tabular-numeral token usage, cost, and budget ceiling pill with zero layout shift.",
     "dependencies": [
       "lucide-react"
@@ -2428,7 +2428,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Tool Call Card",
     "category": "telemetry",
-    "tier": "pro",
+    "tier": "free",
     "description": "Compact execution card displaying tool call status, latency, cost, and I/O summary.",
     "dependencies": [
       "lucide-react"
@@ -2488,7 +2488,7 @@ export const FALLBACK_REGISTRY_ITEMS: RegistryIndexItem[] = [
     "type": "registry:component",
     "title": "Trace Step",
     "category": "telemetry",
-    "tier": "pro",
+    "tier": "free",
     "description": "Individual timeline node representing a step inside an agent execution trace.",
     "dependencies": [
       "lucide-react"
@@ -5523,61 +5523,61 @@ export const A2UI_CATALOG_ENTRIES: Record<string, A2UICatalogEntry> = {
   ApprovalDiffGate: {
     component: "ApprovalDiffGate",
     slug: "approval-diff-gate",
-    tier: "pro",
+    tier: "free",
     category: "oversight",
     description:
-      "Human-in-the-loop approval card presenting structured before/after diffs, risk level, and cost estimates before destructive or spend-bearing tool execution.",
+      "Human-in-the-loop approval card presenting structured editable before/after diff fields, riskTier, and rationale validation before destructive or spend-bearing tool execution.",
     jsonSchema: {
       type: "object",
       description: "Props for ApprovalDiffGate.",
       properties: {
         title: { type: "string", minLength: 1, description: "Headline describing the pending action." },
-        summary: { type: "string", description: "Short plain-language explanation of the proposed change." },
-        actionLabel: { type: "string", description: "Label for the approve button." },
-        rejectLabel: { type: "string", description: "Label for the reject button." },
-        riskLevel: {
+        agentName: { type: "string", minLength: 1, description: "Name or identifier of the requesting agent." },
+        actionId: { type: "string", description: "Optional correlation ID for the staged action." },
+        description: { type: "string", description: "Short plain-language explanation of the proposed change." },
+        riskTier: {
           type: "string",
           enum: ["low", "medium", "high", "critical"],
           description: "Assessed blast-radius risk tier.",
         },
-        estimatedCost: { type: "string", description: "Formatted estimated spend impact, e.g. '$18.40'." },
-        agentId: { type: "string", description: "Identifier of the requesting agent." },
-        toolName: { type: "string", description: "Name of the gated tool invocation." },
-        before: { type: "string", description: "Previous serialized value or state snapshot." },
-        after: { type: "string", description: "Proposed serialized value or state snapshot." },
-        changes: {
+        fields: {
           type: "array",
-          description: "Structured field-level diff entries.",
+          minItems: 1,
+          description: "Structured field-level diff entries matching ApprovalDiffGateProps.fields.",
           items: {
             type: "object",
             properties: {
-              field: { type: "string", description: "Changed field path or label." },
+              key: { type: "string", description: "Stable field key." },
+              label: { type: "string", description: "Human-readable field label." },
               before: { type: "string", description: "Original field value." },
               after: { type: "string", description: "Proposed field value." },
-              kind: { type: "string", enum: ["add", "remove", "modify"], description: "Change type." },
+              editable: { type: "boolean", description: "Allow inline reviewer edits before approval." },
+              hint: { type: "string", description: "Optional helper text below the label." },
             },
-            required: ["field"],
+            required: ["key", "label", "before", "after"],
           },
         },
-        requiresReasonOnReject: {
+        requireReason: {
+          type: "boolean",
+          description: "Require human reviewer rationale on approval.",
+        },
+        requireReasonOnReject: {
           type: "boolean",
           description: "Require human reviewer rationale when rejecting.",
         },
-        status: {
-          type: "string",
-          enum: ["pending", "approved", "rejected", "expired"],
-          description: "Current decision status of the gate.",
+        pending: {
+          type: "boolean",
+          description: "Disable controls while a decision request is in flight.",
         },
-        rationale: { type: "string", description: "Recorded reviewer note after a decision." },
       },
-      required: ["title"],
+      required: ["title", "agentName", "riskTier", "fields"],
       additionalProperties: false,
     },
   },
   ToolCallCard: {
     component: "ToolCallCard",
     slug: "tool-call-card",
-    tier: "pro",
+    tier: "free",
     category: "telemetry",
     description:
       "Compact telemetry card displaying a single agent tool invocation, lifecycle status, latency, cost, and summarized input/output.",
@@ -5632,7 +5632,7 @@ export const A2UI_CATALOG_ENTRIES: Record<string, A2UICatalogEntry> = {
   AuditLedgerRow: {
     component: "AuditLedgerRow",
     slug: "audit-ledger-row",
-    tier: "pro",
+    tier: "free",
     category: "compliance",
     description:
       "Immutable single-row audit entry capturing actor, action, target, policy outcome, timestamp, and optional cryptographic hash.",
@@ -5666,7 +5666,7 @@ export const A2UI_CATALOG_ENTRIES: Record<string, A2UICatalogEntry> = {
   TokenCostPill: {
     component: "TokenCostPill",
     slug: "token-cost-pill",
-    tier: "pro",
+    tier: "free",
     category: "telemetry",
     description:
       "Tabular-numeral pill tracking prompt/completion token counts, spend, and optional budget ceiling without layout shift.",
@@ -5763,7 +5763,7 @@ export const A2UI_CATALOG_ENTRIES: Record<string, A2UICatalogEntry> = {
   GlobalCircuitBreaker: {
     component: "GlobalCircuitBreaker",
     slug: "global-circuit-breaker",
-    tier: "pro",
+    tier: "free",
     category: "oversight",
     description:
       "Emergency kill-switch control allowing operators to halt all active agent runs immediately and confirm safe resets.",
@@ -5821,10 +5821,10 @@ Follow these non-negotiable engineering and design rules on every screen you gen
 
 ## 4. Mandatory Human-in-the-Loop (HITL) Governance Rails
 - Every destructive, external-write, privilege-escalating, or spend-bearing tool call **must** pass through \`ApprovalDiffGate\` showing:
-  - Plain-language intent summary
-  - Structured before/after diff (\`changes\`)
-  - Blast-radius \`riskLevel\` and \`estimatedCost\`
-  - Explicit approve / reject controls (with reviewer rationale on reject for high/critical risk)
+  - Requesting \`agentName\` and optional \`description\`
+  - Structured before/after diff (\`fields\`)
+  - Blast-radius \`riskTier\`
+  - Explicit approve / reject controls (with \`requireReasonOnReject\` for high/critical risk)
 - Every workspace hosting autonomous runs **must** expose a persistent \`GlobalCircuitBreaker\` kill switch with active run count and confirmed reset.
 - Pair autonomous actions with an explicit \`AutonomyBadge\` (\`L0\`–\`L5\`).
 

@@ -20,12 +20,6 @@ import {
   resolveIndustryPack,
   startMcpServer,
 } from "./mcp-server.js";
-import { searchComplianceBodies } from "./regwatch-data.js";
-import {
-  type WatchCadence,
-  generateComplianceMonitorFiles,
-  runComplianceSync,
-} from "./regwatch-sync.js";
 
 const FREE_SLUGS = new Set([
   "tokens",
@@ -40,6 +34,18 @@ const FREE_SLUGS = new Set([
   "command-keycap",
   "autonomy-badge",
   "ai-disclosure-banner",
+  "approval-diff-gate",
+  "global-circuit-breaker",
+  "radial-action-menu",
+  "reasoning-accordion",
+  "tool-call-card",
+  "inline-diff",
+  "citation-chip",
+  "audit-ledger-row",
+  "token-cost-pill",
+  "confidence-meter",
+  "trace-step",
+  "human-oversight-signoff",
 ]);
 
 const LICENSE_VERIFY_URL = `${COMMERCIAL_URL}/api/license/verify`;
@@ -59,6 +65,7 @@ interface LicenseVerificationResult {
   reason?: "invalid" | "server_error" | "network_error";
   plan?: string;
   tier?: string;
+  allowedSlugs?: "*" | string[];
   message?: string;
 }
 
@@ -184,7 +191,14 @@ async function verifyLicenseKeyRemote(licenseKey: string): Promise<LicenseVerifi
         };
       }
       if (data.valid === true || data.ok === true || data.active === true) {
-        return { ok: true, status: response.status, plan, tier };
+        const rawAllowed = data.allowedSlugs;
+        const allowedSlugs: "*" | string[] | undefined =
+          rawAllowed === "*"
+            ? "*"
+            : Array.isArray(rawAllowed)
+              ? rawAllowed.filter((s): s is string => typeof s === "string")
+              : undefined;
+        return { ok: true, status: response.status, plan, tier, allowedSlugs };
       }
       return {
         ok: false,
@@ -232,17 +246,11 @@ Usage:
   crisprui auth --status                    Show masked active license key and verification status
   crisprui auth --logout                    Remove saved license key from ~/.crisprui/license
   crisprui add <slug...> [--dir <path>] [--license-key <key>] [--local-dev]
-                                            Install component(s) into components/crispr/
+                                            Install component(s) into src/components/crispr/ (or components/crispr/)
   crisprui audit [path] [--industry <pack>] [--json]
-                                            Audit TSX/JSX files for governance, UX & compliance pack rules
+                                            Audit TSX/JSX files via TypeScript AST for governance & compliance rules
                                             Packs: ${INDUSTRY_COMPLIANCE_PACK_IDS.join(", ")}
                                             (defaults to eu-ai-act when omitted)
-  crisprui regwatch search --profession <p> --jurisdiction <j> [--no-ai] [--no-financial] [--json]
-                                            Discover statutory, AML, privacy & AI regulators for a profession
-  crisprui regwatch init --profession <p> --jurisdiction <j> [--cadence weekly] [--dir .] [--no-ai] [--no-financial] [--json]
-                                            Scaffold RegWatch config, rules JSON, GitHub PR workflow, log & agent instructions
-  crisprui regwatch sync [--config .crisprui/regwatch.config.json] [--offline] [--json]
-                                            Check regulator feeds, diff fingerprints, update rules & audit log
   crisprui mcp                              Start the stdio MCP server
   crisprui --help                           Show this help message
   crisprui --version                        Show CLI version
@@ -272,8 +280,25 @@ async function fetchRegistryItem(
   const local = loadLocalRegistryItem(slug);
   if (local) {
     const isPro = local.tier === "pro" || !FREE_SLUGS.has(slug);
-    if (isPro && !options?.localDev && !licenseKey) {
-      throw proLicenseError(slug);
+    if (isPro && !options?.localDev) {
+      if (!licenseKey) {
+        throw proLicenseError(slug);
+      }
+      const verification = await verifyLicenseKeyRemote(licenseKey);
+      if (!verification.ok) {
+        throw new Error(
+          `License key was rejected for Pro item "${slug}": ${verification.message ?? verification.reason ?? "invalid"}`,
+        );
+      }
+      if (
+        verification.allowedSlugs !== "*" &&
+        Array.isArray(verification.allowedSlugs) &&
+        !verification.allowedSlugs.includes(slug)
+      ) {
+        throw new Error(
+          `License plan "${verification.plan ?? verification.tier ?? "pack"}" does not include "${slug}". Upgrade at ${CHECKOUT_URL}`,
+        );
+      }
     }
     return { item: local, source: "local-registry" };
   }
@@ -487,6 +512,11 @@ async function handleAuth(args: string[]): Promise<void> {
   }
 
   fs.mkdirSync(path.dirname(licensePath), { recursive: true, mode: 0o700 });
+  try {
+    fs.chmodSync(path.dirname(licensePath), 0o700);
+  } catch {
+    // Non-POSIX filesystems may ignore chmod
+  }
   fs.writeFileSync(licensePath, `${key}\n`, { encoding: "utf8", mode: 0o600 });
   try {
     fs.chmodSync(licensePath, 0o600);
@@ -536,6 +566,7 @@ function handleList(args: string[]): void {
 async function handleAdd(args: string[]): Promise<void> {
   const slugs: string[] = [];
   let targetRoot = process.cwd();
+  let explicitDir = false;
   const localDev = args.includes("--local-dev");
   const licenseKey = resolveLicenseKey(args);
 
@@ -544,6 +575,7 @@ async function handleAdd(args: string[]): Promise<void> {
     if ((arg === "--dir" || arg === "--license-key") && args[i + 1]) {
       if (arg === "--dir") {
         targetRoot = path.resolve(args[i + 1]);
+        explicitDir = true;
       }
       i += 1;
       continue;
@@ -560,6 +592,7 @@ async function handleAdd(args: string[]): Promise<void> {
 
   const installed = new Set<string>();
   const npmDeps = new Set<string>();
+  const useSrcPrefix = !explicitDir && fs.existsSync(path.join(targetRoot, "src"));
 
   const installSlug = async (slug: string): Promise<void> => {
     if (installed.has(slug)) return;
@@ -575,10 +608,13 @@ async function handleAdd(args: string[]): Promise<void> {
     }
 
     for (const file of item.files ?? []) {
-      const normalized =
+      let normalized =
         file.path.startsWith("components/crispr/") || file.path.startsWith("styles/")
           ? file.path
           : path.posix.join("components/crispr", path.posix.basename(file.path));
+      if (useSrcPrefix && normalized.startsWith("components/crispr/")) {
+        normalized = path.posix.join("src", normalized);
+      }
       const destPath = assertSafeTargetPath(targetRoot, normalized);
       fs.mkdirSync(path.dirname(destPath), { recursive: true });
       fs.writeFileSync(destPath, file.content, "utf8");
@@ -586,8 +622,10 @@ async function handleAdd(args: string[]): Promise<void> {
     }
 
     for (const regDep of item.registryDependencies ?? []) {
-      if (!installed.has(regDep)) {
-        await installSlug(regDep);
+      const urlMatch = /\/r\/([a-z0-9-]+)\.json$/i.exec(regDep);
+      const depSlug = urlMatch ? urlMatch[1]!.toLowerCase() : regDep;
+      if (!installed.has(depSlug)) {
+        await installSlug(depSlug);
       }
     }
   };
@@ -779,175 +817,6 @@ function handleAudit(args: string[]): void {
   console.log(`Pro licensing:         ${CHECKOUT_URL}`);
 }
 
-async function handleRegwatch(args: string[]): Promise<void> {
-  const subcommand = args[0];
-  const rest = args.slice(1);
-  const asJson = rest.includes("--json");
-
-  if (!subcommand || subcommand === "--help" || subcommand === "-h") {
-    console.log(`Crispr RegWatch CLI v${CRISPR_VERSION}
-
-Usage:
-  crisprui regwatch search --profession <p> --jurisdiction <j> [--no-ai] [--no-financial] [--json]
-  crisprui regwatch init --profession <p> --jurisdiction <j> [--cadence weekly|daily|monthly] [--dir .] [--no-ai] [--no-financial] [--json]
-  crisprui regwatch sync [--config .crisprui/regwatch.config.json] [--offline] [--json]
-`);
-    return;
-  }
-
-  if (subcommand === "search") {
-    const profession = extractFlagValue(rest, "--profession");
-    const jurisdiction = extractFlagValue(rest, "--jurisdiction");
-    if (!profession || !jurisdiction) {
-      console.error(
-        "Usage: crisprui regwatch search --profession <p> --jurisdiction <j> [--no-ai] [--no-financial] [--json]",
-      );
-      process.exitCode = 1;
-      return;
-    }
-
-    const result = searchComplianceBodies({
-      profession,
-      jurisdiction,
-      includeAiGovernance: !rest.includes("--no-ai"),
-      includeFinancial: !rest.includes("--no-financial"),
-    });
-
-    if (asJson) {
-      console.log(JSON.stringify(result, null, 2));
-      return;
-    }
-
-    console.log(`Crispr RegWatch Discovery v${CRISPR_VERSION}`);
-    console.log(`Profession:   ${result.profession}`);
-    console.log(`Jurisdiction: ${result.normalizedJurisdiction} (input: ${result.jurisdiction})`);
-    console.log(
-      `Matched:      ${result.bodies.length} bodies (sector ${result.matchedByDomain.sector} · financial-aml ${result.matchedByDomain["financial-aml"]} · privacy ${result.matchedByDomain.privacy} · ai-governance ${result.matchedByDomain["ai-governance"]} · consumer-tax ${result.matchedByDomain["consumer-tax"]})`,
-    );
-    console.log(
-      `Packs:        ${result.recommendedIndustryPacks.join(", ") || "none"}`,
-    );
-    console.log("\nRegulatory Bodies:");
-    for (const body of result.bodies) {
-      console.log(
-        `  - ${body.acronym} (${body.jurisdiction}, ${body.domain}) — ${body.name}`,
-      );
-      console.log(`    official: ${body.officialUrl}  |  updates: ${body.updatesUrl}`);
-      console.log(`    acts:     ${body.statutoryActs.join("; ")}`);
-    }
-    if (result.upcomingDeadlines.length > 0) {
-      console.log("\nTracked Deadlines & Milestones:");
-      for (const d of result.upcomingDeadlines) {
-        console.log(`  - ${d.date} [${d.severity.toUpperCase()}] ${d.bodyAcronym}: ${d.title} (${d.reference})`);
-      }
-    }
-    console.log(`\nRecommended Crispr UI Slugs:\n  ${result.recommendedCrisprSlugs.join(", ")}`);
-    console.log("\nWeb Verification Protocol:");
-    for (const step of result.discoveryProtocol) {
-      console.log(`  ${step}`);
-    }
-    console.log(`\nDisclaimer: ${result.disclaimer}`);
-    return;
-  }
-
-  if (subcommand === "init") {
-    const profession = extractFlagValue(rest, "--profession");
-    const jurisdiction = extractFlagValue(rest, "--jurisdiction");
-    if (!profession || !jurisdiction) {
-      console.error(
-        "Usage: crisprui regwatch init --profession <p> --jurisdiction <j> [--cadence weekly|daily|monthly] [--dir .] [--no-ai] [--no-financial] [--json]",
-      );
-      process.exitCode = 1;
-      return;
-    }
-
-    const rawCadence = (extractFlagValue(rest, "--cadence") ?? "weekly").toLowerCase();
-    if (rawCadence !== "weekly" && rawCadence !== "daily" && rawCadence !== "monthly") {
-      console.error(`Invalid --cadence "${rawCadence}". Expected "weekly", "daily", or "monthly".`);
-      process.exitCode = 1;
-      return;
-    }
-    const targetDir = path.resolve(extractFlagValue(rest, "--dir") ?? process.cwd());
-
-    const result = generateComplianceMonitorFiles({
-      profession,
-      jurisdiction,
-      cadence: rawCadence as WatchCadence,
-      targetDir,
-      includeAiGovernance: !rest.includes("--no-ai"),
-      includeFinancial: !rest.includes("--no-financial"),
-      writeFiles: true,
-    });
-
-    if (asJson) {
-      console.log(
-        JSON.stringify(
-          {
-            targetDir: result.targetDir,
-            filesWritten: result.filesWritten,
-            config: result.config,
-            files: result.files.map((f) => ({ path: f.path, absolutePath: f.absolutePath })),
-          },
-          null,
-          2,
-        ),
-      );
-      return;
-    }
-
-    console.log(`Crispr RegWatch Monitor Initialized v${CRISPR_VERSION}`);
-    console.log(`Directory:    ${result.targetDir}`);
-    console.log(`Profession:   ${result.config.profession}`);
-    console.log(`Jurisdiction: ${result.config.jurisdiction}`);
-    console.log(`Cadence:      ${result.config.cadence} (${result.config.cron})`);
-    console.log(`Bodies:       ${result.config.bodies.length}`);
-    console.log(`Packs:        ${result.config.packIds.join(", ") || "none"}`);
-    console.log("\nFiles written:");
-    for (const file of result.files) {
-      console.log(`  - ${file.path}`);
-    }
-    console.log(
-      `\nNext step: npx crisprui regwatch sync --config ${path.join(result.targetDir, ".crisprui", "regwatch.config.json")} --offline`,
-    );
-    return;
-  }
-
-  if (subcommand === "sync") {
-    const configPath =
-      extractFlagValue(rest, "--config") ?? path.join(process.cwd(), ".crisprui", "regwatch.config.json");
-    const offline = rest.includes("--offline");
-
-    const result = await runComplianceSync({ configPath, offline });
-    if (asJson) {
-      console.log(JSON.stringify(result, null, 2));
-      return;
-    }
-
-    console.log(`Crispr RegWatch Sync v${CRISPR_VERSION}${offline ? " (offline)" : ""}`);
-    console.log(`Config:   ${result.configPath}`);
-    console.log(`State:    ${result.statePath}`);
-    console.log(`Rules:    ${result.rulesPath}`);
-    console.log(`Log:      ${result.logPath}`);
-    console.log(
-      `Summary:  ${result.bodiesChecked} checked · ${result.baselineCount} baseline · ${result.changedCount} updated · ${result.unchangedCount} unchanged · ${result.errorCount} error(s) · ${result.offlineCount} offline`,
-    );
-    if (result.upcomingDeadlines.length > 0) {
-      console.log("\nDeadlines (<= 400 days):");
-      for (const d of result.upcomingDeadlines) {
-        const timing = d.daysUntil >= 0 ? `in ${d.daysUntil}d` : `${Math.abs(d.daysUntil)}d ago`;
-        console.log(`  - ${d.date} (${timing}) [${d.severity.toUpperCase()}] ${d.bodyAcronym}: ${d.title}`);
-      }
-    }
-    console.log(`\nDisclaimer: ${result.disclaimer}`);
-    return;
-  }
-
-  console.error(
-    `Unknown regwatch subcommand: "${subcommand}". Expected "search", "init", or "sync".`,
-  );
-  process.exitCode = 1;
-}
-
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -977,9 +846,6 @@ async function main(): Promise<void> {
       return;
     case "audit":
       handleAudit(args.slice(1));
-      return;
-    case "regwatch":
-      await handleRegwatch(args.slice(1));
       return;
     case "mcp":
       startMcpServer();

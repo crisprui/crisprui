@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import {
   A2UI_CATALOG_ENTRIES,
   COMMERCIAL_URL,
@@ -20,22 +21,9 @@ import {
   loadLocalRegistryItem,
   loadRegistryIndex,
 } from "./catalog.js";
-import {
-  CRISPR_REGWATCH_DISCOVERY_SKILL_MD,
-  CRISPR_REGWATCH_WEEKLY_SYNC_SKILL_MD,
-  REGULATORY_BODIES,
-  searchComplianceBodies,
-} from "./regwatch-data.js";
-import {
-  type WatchCadence,
-  generateComplianceMonitorFiles,
-  runComplianceSync,
-} from "./regwatch-sync.js";
 
 const SUPPORTED_PROTOCOL_VERSION = "2024-11-05";
 const SKILL_URI = "skill://crispr-ux-rules";
-const REGWATCH_DISCOVERY_SKILL_URI = "skill://crispr-regwatch-discovery";
-const REGWATCH_WEEKLY_SYNC_SKILL_URI = "skill://crispr-regwatch-weekly-sync";
 const LICENSE_VERIFY_URL = `${COMMERCIAL_URL}/api/license/verify`;
 const CHECKOUT_URL = `${COMMERCIAL_URL}/#pricing`;
 const VERIFY_TIMEOUT_MS = 5000;
@@ -53,6 +41,18 @@ const FREE_SLUGS = new Set([
   "command-keycap",
   "autonomy-badge",
   "ai-disclosure-banner",
+  "approval-diff-gate",
+  "global-circuit-breaker",
+  "radial-action-menu",
+  "reasoning-accordion",
+  "tool-call-card",
+  "inline-diff",
+  "citation-chip",
+  "audit-ledger-row",
+  "token-cost-pill",
+  "confidence-meter",
+  "trace-step",
+  "human-oversight-signoff",
 ]);
 
 function resolveMcpLicenseKey(argKey: unknown): string | null {
@@ -202,6 +202,7 @@ export interface AuditFinding {
     | "security"
     | "layout-shift"
     | "industry-compliance";
+  line?: number;
   message: string;
   evidence?: string;
   recommendation: string;
@@ -317,7 +318,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "audit_agent_ux",
     description:
-      "Audit TSX/JSX agent UI code for missing governance rails (kill switch, HITL approval diffs, EU AI Act Art. 50 disclosure), AI-slop gradients, accessibility gaps, unsafe HTML injection, and optional industry compliance pack rules (8 packs). Never leaks Pro source.",
+      "Audit TSX/JSX agent UI code using TypeScript AST parsing for missing governance rails (kill switch, HITL approval diffs, EU AI Act Art. 50 disclosure), AI-slop gradients, accessibility gaps, unsafe HTML injection, and optional industry compliance pack rules (8 packs). Never leaks Pro source.",
     inputSchema: {
       type: "object",
       properties: {
@@ -333,99 +334,6 @@ const TOOL_DEFINITIONS = [
         },
       },
       required: ["code"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "search_compliance_bodies",
-    description:
-      "Discover curated official statutory bodies, financial/AML authorities, privacy regulators, AI governance frameworks (incl. EU AI Act Digital Omnibus dates), deadlines, recommended Crispr UI controls, and a web verification protocol for any profession + jurisdiction.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        profession: {
-          type: "string",
-          description: "Target profession or vertical (e.g. 'property management sales lettings', 'fintech', 'healthcare', 'legal').",
-        },
-        jurisdiction: {
-          type: "string",
-          description: "Target country or region code/name (e.g. 'IE', 'UK', 'US', 'EU', 'GLOBAL').",
-        },
-        includeAiGovernance: {
-          type: "boolean",
-          description: "Include cross-cutting AI governance regulators and frameworks (defaults to true).",
-        },
-        includeFinancial: {
-          type: "boolean",
-          description: "Include cross-cutting financial / AML regulators and obligations (defaults to true).",
-        },
-      },
-      required: ["profession", "jurisdiction"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "configure_compliance_monitor",
-    description:
-      "Generate Crispr RegWatch monitoring config (.crisprui/regwatch.config.json, .crisprui/compliance-rules.json, weekly GitHub Actions PR workflow, REGWATCH-LOG.md, and agent compliance instructions). Defaults to preview mode (writeFiles: false).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        profession: {
-          type: "string",
-          description: "Target profession or sector.",
-        },
-        jurisdiction: {
-          type: "string",
-          description: "Target country or region (e.g. 'IE', 'UK', 'US', 'EU', 'GLOBAL').",
-        },
-        cadence: {
-          type: "string",
-          enum: ["weekly", "daily", "monthly"],
-          description: "Sync schedule cadence (defaults to 'weekly', Mondays 07:00 UTC).",
-        },
-        targetDir: {
-          type: "string",
-          description: "Optional target project directory (defaults to current working directory).",
-        },
-        bodyIds: {
-          type: "array",
-          items: { type: "string" },
-          description: "Optional explicit list of regulatory body IDs to include from search_compliance_bodies.",
-        },
-        includeAiGovernance: {
-          type: "boolean",
-          description: "Include AI governance bodies (defaults to true).",
-        },
-        includeFinancial: {
-          type: "boolean",
-          description: "Include financial / AML bodies (defaults to true).",
-        },
-        writeFiles: {
-          type: "boolean",
-          description: "Set true to write all 5 files to disk. Defaults to false (preview returning generated paths and contents).",
-        },
-      },
-      required: ["profession", "jurisdiction"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "run_compliance_sync",
-    description:
-      "Check configured regulator updatesUrl feeds (with 5s timeout, ETag/Last-Modified/title fingerprinting), diff against .crisprui/regwatch-state.json, flag deadlines <= 400 days, refresh compliance-rules.json, and append to docs/compliance/REGWATCH-LOG.md.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        configPath: {
-          type: "string",
-          description: "Optional path to .crisprui/regwatch.config.json.",
-        },
-        offline: {
-          type: "boolean",
-          description: "When true, skip outbound HTTP fetches and perform an offline deadline/log check.",
-        },
-      },
       additionalProperties: false,
     },
   },
@@ -498,7 +406,7 @@ async function handleInstallComponent(args: Record<string, unknown>) {
     };
   }
 
-  const isPro = meta.tier === "pro" || !FREE_SLUGS.has(slug);
+  const isPro = !FREE_SLUGS.has(slug) && meta.tier === "pro";
   const cliCommand = `npx crisprui add ${slug}`;
   const registryUrl = `${REGISTRY_BASE_URL}/${slug}.json`;
 
@@ -693,6 +601,38 @@ async function handleInstallComponent(args: Record<string, unknown>) {
     };
   }
 
+  // Free MIT items: fetch full source remotely from registryUrl when running outside the monorepo
+  if (!isPro) {
+    try {
+      const response = await fetch(registryUrl, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+      });
+      if (response.ok) {
+        const remoteItem = (await response.json()) as RegistryItemPayload;
+        return {
+          isError: false,
+          payload: {
+            slug: remoteItem.name,
+            title: remoteItem.title,
+            tier: "free",
+            category: remoteItem.category,
+            description: remoteItem.description,
+            source: registryUrl,
+            cliCommand,
+            registryUrl,
+            dependencies: remoteItem.dependencies,
+            registryDependencies: remoteItem.registryDependencies,
+            accessNote: "MIT open-source component fetched from remote registry.",
+            files: remoteItem.files,
+          },
+        };
+      }
+    } catch {
+      // Fall through to metadata fallback if offline
+    }
+  }
+
   return {
     isError: false,
     payload: {
@@ -768,16 +708,200 @@ export function auditAgentUxCode(
   industryPackId?: IndustryCompliancePackId | null,
 ): AuditAgentUxResult {
   const findings: AuditFinding[] = [];
+  const sourceFile = ts.createSourceFile(
+    "snippet.tsx",
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const getLine = (node: ts.Node): number =>
+    sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+
+  // Print AST with comments stripped so pack regex rules cannot be spoofed via comments.
+  const commentFreeCode = ts
+    .createPrinter({ removeComments: true })
+    .printFile(sourceFile);
+
+  const jsxTags = new Set<string>();
+  const callNames = new Set<string>();
+  const jsxTextChunks: string[] = [];
+  const styleStrings: Array<{ text: string; line: number }> = [];
+  let unsafeSinkHit: { evidence: string; line: number } | null = null;
+  let riskyActionHit: { evidence: string; line: number } | null = null;
+  let agenticRunHit: { evidence: string; line: number } | null = null;
+  let aiOutputHit: { evidence: string; line: number } | null = null;
+  let resizerHit: { evidence: string; line: number } | null = null;
+  let iconButtonHit: { evidence: string; line: number } | null = null;
+  let costCounterHit: { evidence: string; line: number } | null = null;
+  let hasSeparatorRole = false;
+  let hasTabularNums = false;
+
+  const riskyActionNameRe =
+    /^(?:delete|dropTable|dropDatabase|truncate|refund|charge|transferFunds|wireTransfer|sendEmail|deployProd|executeTool|terminate)\w*$/i;
+  const agenticNameRe =
+    /^(?:agent|runAgent|autonomous|orchestrat\w*|toolCall|activeRuns|workflowRun|executeRun|useAgent|useChat|streamText)$/i;
+  const aiOutputNameRe =
+    /^(?:assistantMessage|aiGenerated|llmResponse|modelOutput|completionText|agentResponse|aiSummary|chatMessage|streamingText)$/i;
+  const costNameRe =
+    /^(?:costUsd|totalCost|tokenCount|inputTokens|outputTokens|latencyMs|durationMs)$/;
+  const resizerNameRe = /^(?:resizer|splitPane|splitter|ResizableSplitter)$/i;
+  const slopRe =
+    /(?:from|via|to)-(?:purple|violet|fuchsia|pink|indigo)-\d{2,3}|#(?:7c3aed|8b5cf6|a855f7|9333ea|6366f1|c084fc|ec4899)\b|backdrop-blur-(?:2xl|3xl)/i;
+  const tabularRe = /\b(?:tabular-nums|cr-tabular|cr-mono|font-variant-numeric)\b/;
+
+  const getAttrName = (attr: ts.JsxAttributeLike): string | null =>
+    ts.isJsxAttribute(attr) ? attr.name.getText(sourceFile) : null;
+
+  const getAttrStringLiterals = (attr: ts.JsxAttribute): string[] => {
+    const out: string[] = [];
+    if (!attr.initializer) return out;
+    const collectStrings = (n: ts.Node): void => {
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+        out.push(n.text);
+      } else if (ts.isTemplateExpression(n)) {
+        out.push(n.head.text);
+        for (const span of n.templateSpans) {
+          out.push(span.literal.text);
+        }
+      }
+      ts.forEachChild(n, collectStrings);
+    };
+    collectStrings(attr.initializer);
+    return out;
+  };
+
+  const inspectJsxAttributes = (tag: string, attributes: ts.JsxAttributes, node: ts.Node): void => {
+    let hasAriaLabel = false;
+    for (const prop of attributes.properties) {
+      const name = getAttrName(prop);
+      if (!name) continue;
+      if (name === "dangerouslySetInnerHTML" && !unsafeSinkHit) {
+        unsafeSinkHit = { evidence: "dangerouslySetInnerHTML", line: getLine(prop) };
+      }
+      if (name === "aria-label" || name === "aria-labelledby") {
+        hasAriaLabel = true;
+      }
+      if (name === "role" && ts.isJsxAttribute(prop)) {
+        const vals = getAttrStringLiterals(prop);
+        if (vals.includes("separator")) hasSeparatorRole = true;
+      }
+      if (name === "onPointerDown" && !resizerHit) {
+        resizerHit = { evidence: "onPointerDown", line: getLine(prop) };
+      }
+      if ((name === "className" || name === "style") && ts.isJsxAttribute(prop)) {
+        for (const text of getAttrStringLiterals(prop)) {
+          styleStrings.push({ text, line: getLine(prop) });
+          if (tabularRe.test(text)) hasTabularNums = true;
+          if (/(?:col-resize|row-resize)/.test(text) && !resizerHit) {
+            resizerHit = { evidence: text.slice(0, 64), line: getLine(prop) };
+          }
+        }
+      }
+    }
+    if (tag === "button" && !hasAriaLabel && ts.isJsxElement(node.parent)) {
+      const meaningfulChildren = node.parent.children.filter((c) => {
+        if (ts.isJsxText(c)) return c.text.trim().length > 0;
+        return true;
+      });
+      if (
+        meaningfulChildren.length === 1 &&
+        ts.isJsxSelfClosingElement(meaningfulChildren[0]!) &&
+        /^[A-Z]/.test(meaningfulChildren[0]!.tagName.getText(sourceFile)) &&
+        !iconButtonHit
+      ) {
+        iconButtonHit = {
+          evidence: `<button><${meaningfulChildren[0]!.tagName.getText(sourceFile)} /></button>`,
+          line: getLine(node),
+        };
+      }
+    }
+  };
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxOpeningElement(node)) {
+      const tag = node.tagName.getText(sourceFile);
+      jsxTags.add(tag);
+      inspectJsxAttributes(tag, node.attributes, node);
+    } else if (ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(sourceFile);
+      jsxTags.add(tag);
+      inspectJsxAttributes(tag, node.attributes, node);
+    } else if (ts.isJsxText(node)) {
+      const trimmed = node.text.trim();
+      if (trimmed) jsxTextChunks.push(trimmed);
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      if (
+        ts.isPropertyAccessExpression(node.left) &&
+        node.left.name.text === "innerHTML" &&
+        !unsafeSinkHit
+      ) {
+        unsafeSinkHit = { evidence: ".innerHTML =", line: getLine(node) };
+      }
+    } else if (ts.isCallExpression(node)) {
+      const callee = node.expression.getText(sourceFile);
+      callNames.add(callee);
+      if ((callee === "eval" || callee === "document.write") && !unsafeSinkHit) {
+        unsafeSinkHit = { evidence: `${callee}()`, line: getLine(node) };
+      }
+      if (/^stripe\.(?:charges|refunds)\b/i.test(callee) && !riskyActionHit) {
+        riskyActionHit = { evidence: callee, line: getLine(node) };
+      }
+      const tail = callee.split(".").pop() ?? callee;
+      if (riskyActionNameRe.test(tail) && !riskyActionHit) {
+        riskyActionHit = { evidence: callee, line: getLine(node) };
+      }
+      if (agenticNameRe.test(tail) && !agenticRunHit) {
+        agenticRunHit = { evidence: callee, line: getLine(node) };
+      }
+    } else if (ts.isNewExpression(node)) {
+      const ctor = node.expression.getText(sourceFile);
+      if (ctor === "Function" && !unsafeSinkHit) {
+        unsafeSinkHit = { evidence: "new Function()", line: getLine(node) };
+      }
+    } else if (ts.isIdentifier(node)) {
+      const name = node.text;
+      // Ignore identifiers used only as JSX closing tags, import specifiers, or type declarations.
+      const parent = node.parent;
+      const isTypeOnly =
+        ts.isTypeReferenceNode(parent) ||
+        ts.isImportSpecifier(parent) ||
+        ts.isImportClause(parent) ||
+        ts.isInterfaceDeclaration(parent) ||
+        ts.isTypeAliasDeclaration(parent);
+      if (!isTypeOnly) {
+        if (riskyActionNameRe.test(name) && !riskyActionHit) {
+          riskyActionHit = { evidence: name, line: getLine(node) };
+        }
+        if (agenticNameRe.test(name) && !agenticRunHit) {
+          agenticRunHit = { evidence: name, line: getLine(node) };
+        }
+        if (aiOutputNameRe.test(name) && !aiOutputHit) {
+          aiOutputHit = { evidence: name, line: getLine(node) };
+        }
+        if (costNameRe.test(name) && !costCounterHit) {
+          costCounterHit = { evidence: name, line: getLine(node) };
+        }
+        if (resizerNameRe.test(name) && !resizerHit) {
+          resizerHit = { evidence: name, line: getLine(node) };
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
 
   // 1. Unsafe raw HTML / dynamic code execution
-  const unsafeHtmlRegex = /dangerouslySetInnerHTML|\.innerHTML\s*=|\bdocument\.write\s*\(|\beval\s*\(|new\s+Function\s*\(/;
-  if (unsafeHtmlRegex.test(code)) {
+  if (unsafeSinkHit !== null) {
+    const hit = unsafeSinkHit as { evidence: string; line: number };
     findings.push({
       id: "unsafe-raw-html",
       severity: "critical",
       category: "security",
+      line: hit.line,
       message: "Detected unguarded raw HTML injection or dynamic code execution.",
-      evidence: firstMatchSnippet(code, unsafeHtmlRegex),
+      evidence: hit.evidence,
       recommendation:
         "Remove dangerouslySetInnerHTML/innerHTML/eval and render agent payloads through AgentSurfaceRenderer with an explicit allowlist.",
       recommendedSlugs: ["tool-call-card", "ai-disclosure-banner"],
@@ -785,72 +909,78 @@ export function auditAgentUxCode(
   }
 
   // 2. Destructive or spend-bearing action without HITL approval gate
-  const riskyActionRegex =
-    /\b(?:delete|dropTable|dropDatabase|truncate|refund|charge|transferFunds|wireTransfer|sendEmail|deployProd|executeTool|terminate)\w*\b|stripe\.(?:charges|refunds)|rm\s+-rf/i;
   const hasApprovalGate =
-    /\b(ApprovalDiffGate|approval-diff-gate|requestApproval|requireApproval|confirmModal|ApprovalGate)\b/i.test(code);
-  if (riskyActionRegex.test(code) && !hasApprovalGate) {
+    jsxTags.has("ApprovalDiffGate") ||
+    jsxTags.has("ApprovalGate") ||
+    jsxTags.has("HumanOversightSignoff") ||
+    [...callNames].some((c) => /\b(requestApproval|requireApproval|confirmModal)\b/.test(c));
+  if (riskyActionHit !== null && !hasApprovalGate) {
+    const hit = riskyActionHit as { evidence: string; line: number };
     findings.push({
       id: "missing-approval-gate",
       severity: "critical",
       category: "approval-gate",
+      line: hit.line,
       message:
         "Code references destructive, external-write, or spend-bearing actions without a human-in-the-loop approval gate.",
-      evidence: firstMatchSnippet(code, riskyActionRegex),
+      evidence: hit.evidence,
       recommendation:
-        "Wrap high-risk mutations with ApprovalDiffGate showing before/after diffs, risk level, and estimated cost prior to execution.",
+        "Wrap high-risk mutations with ApprovalDiffGate showing before/after diffs, riskTier, and explicit approve/reject controls.",
       recommendedSlugs: ["approval-diff-gate", "autonomy-badge", "audit-ledger-row"],
     });
   }
 
   // 3. Autonomous/agentic runs without kill switch / circuit breaker
-  const agenticRunRegex =
-    /\b(agent|runAgent|autonomous|orchestrat\w*|toolCall|activeRuns|workflowRun|executeRun|useAgent)\b/i;
   const hasCircuitBreaker =
-    /\b(GlobalCircuitBreaker|global-circuit-breaker|circuitBreaker|killSwitch|emergencyStop|haltAll)\b/i.test(code);
-  if (agenticRunRegex.test(code) && !hasCircuitBreaker) {
+    jsxTags.has("GlobalCircuitBreaker") ||
+    [...callNames].some((c) => /\b(circuitBreaker|killSwitch|emergencyStop|haltAll)\b/.test(c));
+  if (agenticRunHit !== null && !hasCircuitBreaker) {
+    const hit = agenticRunHit as { evidence: string; line: number };
     findings.push({
       id: "missing-circuit-breaker",
       severity: "high",
       category: "kill-switch",
+      line: hit.line,
       message: "Agentic workflow UI appears to lack an emergency kill switch / global circuit breaker.",
-      evidence: firstMatchSnippet(code, agenticRunRegex),
+      evidence: hit.evidence,
       recommendation:
-        "Mount GlobalCircuitBreaker in persistent chrome so operators can halt active runs immediately and confirm resets.",
+        "Mount GlobalCircuitBreaker in persistent chrome wired to your backend orchestrator controller.",
       recommendedSlugs: ["global-circuit-breaker", "agentic-shell"],
     });
   }
 
   // 4. EU AI Act Article 50 disclosure missing on AI-generated output UI
-  const aiOutputRegex =
-    /\b(assistantMessage|aiGenerated|llmResponse|modelOutput|completionText|agentResponse|aiSummary|chatMessage|streamingText)\b/i;
+  const jsxTextCombined = jsxTextChunks.join(" ");
   const hasDisclosure =
-    /\b(AIDisclosureBanner|ai-disclosure-banner|Article\s*50|Art\.\s*50|AI-generated|generated by AI)\b/i.test(code);
-  if (aiOutputRegex.test(code) && !hasDisclosure) {
+    jsxTags.has("AIDisclosureBanner") ||
+    /\b(?:Article\s*50|Art\.\s*50|AI-generated|generated by AI)\b/i.test(jsxTextCombined);
+  if (aiOutputHit !== null && !hasDisclosure) {
+    const hit = aiOutputHit as { evidence: string; line: number };
     findings.push({
       id: "missing-ai-disclosure",
       severity: "high",
       category: "ai-disclosure",
+      line: hit.line,
       message:
         "UI renders AI-generated content without an EU AI Act Article 50 transparency disclosure banner.",
-      evidence: firstMatchSnippet(code, aiOutputRegex),
+      evidence: hit.evidence,
       recommendation:
         "Display AIDisclosureBanner stating model provenance, regulatory reference (EU AI Act Art. 50), and human oversight contact.",
       recommendedSlugs: ["ai-disclosure-banner", "citation-chip"],
     });
   }
 
-  // 5. Hardcoded purple/violet/pink gradients & AI-slop aesthetics
-  const slopRegex =
-    /(?:from|via|to)-(?:purple|violet|fuchsia|pink|indigo)-\d{2,3}|#(?:7c3aed|8b5cf6|a855f7|9333ea|6366f1|c084fc|ec4899)\b|backdrop-blur-(?:2xl|3xl)/i;
-  if (slopRegex.test(code)) {
+  // 5. Hardcoded purple/violet/pink gradients & AI-slop aesthetics (className/style strings only)
+  const slopMatch = styleStrings.find((entry) => slopRe.test(entry.text));
+  if (slopMatch) {
     findings.push({
       id: "ai-slop-styling",
       severity: "medium",
       category: "visual-slop",
+      line: slopMatch.line,
       message:
         "Detected hardcoded purple/indigo/pink gradient or excessive glassmorphism styling instead of Crisp UI tokens.",
-      evidence: firstMatchSnippet(code, slopRegex),
+      evidence: firstMatchSnippet(slopMatch.text, slopRe),
       recommendation:
         "Replace decorative gradients with canonical --cr-* surface, border, and surgical cyan (--cr-accent) tokens.",
       recommendedSlugs: ["tokens", "agentic-shell"],
@@ -858,16 +988,16 @@ export function auditAgentUxCode(
   }
 
   // 6. Resizable split pane missing keyboard separator semantics
-  const resizerRegex = /\b(resize|resizer|splitPane|splitter|onPointerDown|col-resize|row-resize)\b/i;
-  const hasSeparatorSemantics = /role\s*=\s*["']separator["']/.test(code);
-  if (resizerRegex.test(code) && !hasSeparatorSemantics) {
+  if (resizerHit !== null && !hasSeparatorRole && !jsxTags.has("ResizableSplitter")) {
+    const hit = resizerHit as { evidence: string; line: number };
     findings.push({
       id: "missing-separator-semantics",
       severity: "medium",
       category: "accessibility",
+      line: hit.line,
       message:
         "Resizable pane logic found without WCAG keyboard role=\"separator\" and orientation metadata.",
-      evidence: firstMatchSnippet(code, resizerRegex),
+      evidence: hit.evidence,
       recommendation:
         "Use ResizableSplitter with role=\"separator\", aria-orientation, aria-valuenow, tabIndex={0}, and Arrow-key handlers.",
       recommendedSlugs: ["resizable-splitter", "agentic-shell"],
@@ -875,37 +1005,43 @@ export function auditAgentUxCode(
   }
 
   // 7. Icon-only buttons missing aria-label
-  const iconButtonRegex = /<button(?![^>]*\baria-label\s*=)[^>]*>\s*<[A-Z][A-Za-z0-9]*[^>]*\/>\s*<\/button>/;
-  if (iconButtonRegex.test(code)) {
+  if (iconButtonHit !== null) {
+    const hit = iconButtonHit as { evidence: string; line: number };
     findings.push({
       id: "missing-icon-button-aria-label",
       severity: "medium",
       category: "accessibility",
+      line: hit.line,
       message: "Icon-only <button> detected without an explicit aria-label attribute.",
-      evidence: firstMatchSnippet(code, iconButtonRegex),
+      evidence: hit.evidence,
       recommendation: "Add a descriptive aria-label to every icon-only interactive button.",
       recommendedSlugs: ["icon-rail"],
     });
   }
 
   // 8. Token/cost counters without tabular numerals
-  const costCounterRegex = /\b(costUsd|totalCost|tokenCount|inputTokens|outputTokens|latencyMs|durationMs)\b/;
-  const hasTabularNums = /\b(tabular-nums|cr-tabular|cr-mono|font-variant-numeric)\b/.test(code);
-  if (costCounterRegex.test(code) && !hasTabularNums) {
+  if (
+    costCounterHit !== null &&
+    !hasTabularNums &&
+    !jsxTags.has("TokenCostPill") &&
+    !jsxTags.has("MetricCard")
+  ) {
+    const hit = costCounterHit as { evidence: string; line: number };
     findings.push({
       id: "missing-tabular-numerals",
       severity: "low",
       category: "layout-shift",
+      line: hit.line,
       message:
         "Streaming token, latency, or cost readouts lack tabular-numeral styling, risking horizontal layout jitter.",
-      evidence: firstMatchSnippet(code, costCounterRegex),
+      evidence: hit.evidence,
       recommendation:
         "Apply .cr-tabular / .cr-mono (font-variant-numeric: tabular-nums) or render TokenCostPill.",
       recommendedSlugs: ["token-cost-pill", "metric-card"],
     });
   }
 
-  // 9. Optional industry compliance pack rules
+  // 9. Optional industry compliance pack rules (evaluated on comment-free AST printer output)
   let industryPackMeta: AuditAgentUxResult["industryPack"] = null;
   const pack = industryPackId ? INDUSTRY_COMPLIANCE_PACKS[industryPackId] : null;
   if (pack) {
@@ -913,7 +1049,7 @@ export function auditAgentUxCode(
     for (const rule of pack.auditRules) {
       const triggerRegex = new RegExp(rule.triggerPattern, "i");
       const passRegex = new RegExp(rule.passPattern, "i");
-      if (!triggerRegex.test(code)) {
+      if (!triggerRegex.test(commentFreeCode)) {
         checks.push({
           id: rule.id,
           regulationRef: rule.regulationRef,
@@ -923,7 +1059,7 @@ export function auditAgentUxCode(
         });
         continue;
       }
-      if (passRegex.test(code)) {
+      if (passRegex.test(commentFreeCode)) {
         checks.push({
           id: rule.id,
           regulationRef: rule.regulationRef,
@@ -945,7 +1081,7 @@ export function auditAgentUxCode(
         severity: rule.severity,
         category: "industry-compliance",
         message: `[${pack.shortName} · ${rule.regulationRef}] ${rule.title}.`,
-        evidence: firstMatchSnippet(code, triggerRegex),
+        evidence: firstMatchSnippet(commentFreeCode, triggerRegex),
         recommendation: rule.recommendation,
         recommendedSlugs: rule.recommendedSlugs,
         regulationRef: rule.regulationRef,
@@ -1035,38 +1171,34 @@ function handleAuditAgentUx(args: Record<string, unknown>):
   return { isError: false, payload: auditAgentUxCode(code, null) };
 }
 
-function sendResponse(id: string | number | null, result: unknown) {
-  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
+function writeJsonRpc(payload: unknown): void {
+  process.stdout.write(`${JSON.stringify(payload)}\n`);
 }
 
-function sendError(id: string | number | null, code: number, message: string, data?: unknown) {
+function makeResponse(id: string | number | null, result: unknown) {
+  return { jsonrpc: "2.0" as const, id, result };
+}
+
+function makeError(id: string | number | null, code: number, message: string, data?: unknown) {
   const error: Record<string, unknown> = { code, message };
   if (data !== undefined) error.data = data;
-  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, error })}\n`);
+  return { jsonrpc: "2.0" as const, id, error };
 }
 
-async function handleMessage(rawLine: string): Promise<void> {
-  const line = rawLine.trim();
-  if (!line) return;
-
-  let msg: JsonRpcRequest;
-  try {
-    msg = JSON.parse(line) as JsonRpcRequest;
-  } catch {
-    sendError(null, -32700, "Parse error: invalid JSON");
-    return;
+async function processSingleRequest(raw: unknown): Promise<Record<string, unknown> | null> {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return makeError(null, -32600, "Invalid Request");
   }
 
-  if (!msg || typeof msg !== "object" || typeof msg.method !== "string") {
-    if ("id" in msg && msg.id !== undefined) {
-      sendError(msg.id ?? null, -32600, "Invalid Request");
-    }
-    return;
+  const msg = raw as JsonRpcRequest;
+  if (typeof msg.method !== "string") {
+    const id = Object.prototype.hasOwnProperty.call(msg, "id") ? (msg.id ?? null) : null;
+    return makeError(id, -32600, "Invalid Request");
   }
 
   const isNotification = !Object.prototype.hasOwnProperty.call(msg, "id") || msg.id === undefined;
   const id = msg.id ?? null;
-  const params = msg.params && typeof msg.params === "object" ? msg.params : {};
+  const params = msg.params && typeof msg.params === "object" && !Array.isArray(msg.params) ? msg.params : {};
 
   switch (msg.method) {
     case "initialize": {
@@ -1076,74 +1208,65 @@ async function handleMessage(rawLine: string): Promise<void> {
         requestedVersion === "2024-11-05" || requestedVersion === "2025-03-26"
           ? requestedVersion
           : SUPPORTED_PROTOCOL_VERSION;
-      if (!isNotification) {
-        sendResponse(id, {
-          protocolVersion,
-          capabilities: {
-            tools: {},
-            resources: {},
-          },
-          serverInfo: {
-            name: "crisprui-mcp",
-            version: CRISPR_VERSION,
-          },
-        });
-      }
-      return;
+      if (isNotification) return null;
+      return makeResponse(id, {
+        protocolVersion,
+        capabilities: {
+          tools: {},
+          resources: {},
+        },
+        serverInfo: {
+          name: "crisprui-mcp",
+          version: CRISPR_VERSION,
+        },
+      });
     }
 
     case "notifications/initialized":
     case "notifications/cancelled":
-      return;
+      return null;
 
     case "ping": {
-      if (!isNotification) sendResponse(id, {});
-      return;
+      return isNotification ? null : makeResponse(id, {});
     }
 
     case "tools/list": {
-      if (!isNotification) {
-        sendResponse(id, { tools: TOOL_DEFINITIONS });
-      }
-      return;
+      return isNotification ? null : makeResponse(id, { tools: TOOL_DEFINITIONS });
     }
 
     case "tools/call": {
-      if (isNotification) return;
+      if (isNotification) return null;
       const toolName = typeof params.name === "string" ? params.name : "";
       const args =
-        params.arguments && typeof params.arguments === "object"
+        params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments)
           ? (params.arguments as Record<string, unknown>)
           : {};
 
       if (toolName === "search_components") {
         const result = handleSearchComponents(args);
-        sendResponse(id, {
+        return makeResponse(id, {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         });
-        return;
       }
 
       if (toolName === "install_component") {
         const { isError, payload } = await handleInstallComponent(args);
-        sendResponse(id, {
+        return makeResponse(id, {
           ...(isError ? { isError: true } : {}),
           content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
         });
-        return;
       }
 
       if (toolName === "get_a2ui_catalog") {
         const result = handleGetA2UICatalog(args);
-        sendResponse(id, {
+        return makeResponse(id, {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         });
-        return;
       }
 
       if (toolName === "audit_agent_ux") {
         if (typeof args.code !== "string") {
-          sendResponse(id, {
+          return makeResponse(id, {
             isError: true,
             content: [
               {
@@ -1152,163 +1275,15 @@ async function handleMessage(rawLine: string): Promise<void> {
               },
             ],
           });
-          return;
         }
         const { isError, payload } = handleAuditAgentUx(args);
-        sendResponse(id, {
+        return makeResponse(id, {
           ...(isError ? { isError: true } : {}),
           content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
         });
-        return;
       }
 
-      if (toolName === "search_compliance_bodies") {
-        const profession = typeof args.profession === "string" ? args.profession.trim() : "";
-        const jurisdiction = typeof args.jurisdiction === "string" ? args.jurisdiction.trim() : "";
-        if (!profession || !jurisdiction) {
-          sendResponse(id, {
-            isError: true,
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  error: "Missing required string parameters: profession and jurisdiction",
-                }),
-              },
-            ],
-          });
-          return;
-        }
-        const result = searchComplianceBodies({
-          profession,
-          jurisdiction,
-          includeAiGovernance:
-            typeof args.includeAiGovernance === "boolean" ? args.includeAiGovernance : true,
-          includeFinancial:
-            typeof args.includeFinancial === "boolean" ? args.includeFinancial : true,
-        });
-        sendResponse(id, {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-        });
-        return;
-      }
-
-      if (toolName === "configure_compliance_monitor") {
-        const profession = typeof args.profession === "string" ? args.profession.trim() : "";
-        const jurisdiction = typeof args.jurisdiction === "string" ? args.jurisdiction.trim() : "";
-        if (!profession || !jurisdiction) {
-          sendResponse(id, {
-            isError: true,
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  error: "Missing required string parameters: profession and jurisdiction",
-                }),
-              },
-            ],
-          });
-          return;
-        }
-        const rawCadence = typeof args.cadence === "string" ? args.cadence.toLowerCase() : "weekly";
-        if (rawCadence !== "weekly" && rawCadence !== "daily" && rawCadence !== "monthly") {
-          sendResponse(id, {
-            isError: true,
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  error: `Invalid cadence "${rawCadence}". Expected "weekly", "daily", or "monthly".`,
-                }),
-              },
-            ],
-          });
-          return;
-        }
-        const rawBodyIds = Array.isArray(args.bodyIds)
-          ? args.bodyIds.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
-          : undefined;
-        let selectedBodies = undefined;
-        if (rawBodyIds && rawBodyIds.length > 0) {
-          const idSet = new Set(rawBodyIds);
-          selectedBodies = REGULATORY_BODIES.filter((b) => idSet.has(b.id));
-          if (selectedBodies.length === 0) {
-            sendResponse(id, {
-              isError: true,
-              content: [
-                {
-                  type: "text",
-                  text: JSON.stringify({
-                    error: "None of the supplied bodyIds matched known regulatory bodies.",
-                    availableBodyIds: REGULATORY_BODIES.map((b) => b.id),
-                  }),
-                },
-              ],
-            });
-            return;
-          }
-        }
-        try {
-          const result = generateComplianceMonitorFiles({
-            profession,
-            jurisdiction,
-            cadence: rawCadence as WatchCadence,
-            targetDir: typeof args.targetDir === "string" && args.targetDir.trim() ? args.targetDir.trim() : process.cwd(),
-            bodies: selectedBodies,
-            includeAiGovernance:
-              typeof args.includeAiGovernance === "boolean" ? args.includeAiGovernance : true,
-            includeFinancial:
-              typeof args.includeFinancial === "boolean" ? args.includeFinancial : true,
-            writeFiles: args.writeFiles === true,
-          });
-          sendResponse(id, {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-          });
-        } catch (err) {
-          sendResponse(id, {
-            isError: true,
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  error: err instanceof Error ? err.message : String(err),
-                }),
-              },
-            ],
-          });
-        }
-        return;
-      }
-
-      if (toolName === "run_compliance_sync") {
-        try {
-          const result = await runComplianceSync({
-            configPath:
-              typeof args.configPath === "string" && args.configPath.trim()
-                ? args.configPath.trim()
-                : undefined,
-            offline: args.offline === true,
-          });
-          sendResponse(id, {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-          });
-        } catch (err) {
-          sendResponse(id, {
-            isError: true,
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  error: err instanceof Error ? err.message : String(err),
-                }),
-              },
-            ],
-          });
-        }
-        return;
-      }
-
-      sendResponse(id, {
+      return makeResponse(id, {
         isError: true,
         content: [
           {
@@ -1320,69 +1295,77 @@ async function handleMessage(rawLine: string): Promise<void> {
           },
         ],
       });
-      return;
     }
 
     case "resources/list": {
-      if (!isNotification) {
-        sendResponse(id, {
-          resources: [
-            {
-              uri: SKILL_URI,
-              name: "Crispr UI UX Rules",
-              description:
-                "Opinionated anti-AI-slop design tokens, HITL approval gates, EU AI Act Art. 50 disclosure, and WCAG keyboard rules for AI coding agents.",
-              mimeType: "text/markdown",
-            },
-            {
-              uri: REGWATCH_DISCOVERY_SKILL_URI,
-              name: "Crispr RegWatch Discovery Skill",
-              description:
-                "Step-by-step discovery workflow for any profession + country covering sector regulators, financial/AML, privacy, AI governance legislation, and web verification protocol.",
-              mimeType: "text/markdown",
-            },
-            {
-              uri: REGWATCH_WEEKLY_SYNC_SKILL_URI,
-              name: "Crispr RegWatch Weekly Sync Skill",
-              description:
-                "Automated weekly compliance monitor setup, GitHub Actions cron + PR review workflow, rule/agent-instruction updates, and human legal sign-off protocol.",
-              mimeType: "text/markdown",
-            },
-          ],
-        });
-      }
-      return;
+      if (isNotification) return null;
+      return makeResponse(id, {
+        resources: [
+          {
+            uri: SKILL_URI,
+            name: "Crispr UI UX Rules",
+            description:
+              "Opinionated anti-AI-slop design tokens, HITL approval gates, EU AI Act Art. 50 disclosure, and WCAG keyboard rules for AI coding agents.",
+            mimeType: "text/markdown",
+          },
+        ],
+      });
     }
 
     case "resources/read": {
-      if (isNotification) return;
+      if (isNotification) return null;
       const uri = typeof params.uri === "string" ? params.uri : "";
-      const skillMap: Record<string, string> = {
-        [SKILL_URI]: CRISPR_UX_SKILL_MD,
-        [REGWATCH_DISCOVERY_SKILL_URI]: CRISPR_REGWATCH_DISCOVERY_SKILL_MD,
-        [REGWATCH_WEEKLY_SYNC_SKILL_URI]: CRISPR_REGWATCH_WEEKLY_SYNC_SKILL_MD,
-      };
-      if (!Object.prototype.hasOwnProperty.call(skillMap, uri)) {
-        sendError(id, -32002, `Resource not found: ${uri}`);
-        return;
+      if (uri !== SKILL_URI) {
+        return makeError(id, -32002, `Resource not found: ${uri}`);
       }
-      sendResponse(id, {
+      return makeResponse(id, {
         contents: [
           {
             uri,
             mimeType: "text/markdown",
-            text: skillMap[uri],
+            text: CRISPR_UX_SKILL_MD,
           },
         ],
       });
-      return;
     }
 
     default: {
-      if (!isNotification) {
-        sendError(id, -32601, `Method not found: ${msg.method}`);
-      }
+      return isNotification ? null : makeError(id, -32601, `Method not found: ${msg.method}`);
     }
+  }
+}
+
+async function handleMessage(rawLine: string): Promise<void> {
+  const line = rawLine.trim();
+  if (!line) return;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    writeJsonRpc(makeError(null, -32700, "Parse error: invalid JSON"));
+    return;
+  }
+
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) {
+      writeJsonRpc(makeError(null, -32600, "Invalid Request"));
+      return;
+    }
+    const batchResponses: Record<string, unknown>[] = [];
+    for (const item of parsed) {
+      const response = await processSingleRequest(item);
+      if (response) batchResponses.push(response);
+    }
+    if (batchResponses.length > 0) {
+      writeJsonRpc(batchResponses);
+    }
+    return;
+  }
+
+  const single = await processSingleRequest(parsed);
+  if (single) {
+    writeJsonRpc(single);
   }
 }
 
@@ -1419,6 +1402,12 @@ export function startMcpServer(): void {
   rl.on("close", () => {
     closed = true;
     maybeExit();
+  });
+
+  process.stdout.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EPIPE") {
+      process.exit(0);
+    }
   });
 }
 

@@ -1,13 +1,13 @@
 # Crispr UI (Open-Source Core)
 
-MIT-licensed foundational tokens, UI primitives, governance badges, CLI, **Crispr RegWatch**, and stdio MCP server (`v0.4.0`) for **Crispr UI** — the governed agentic React + Tailwind design system.
+MIT-licensed foundational tokens, UI primitives, Agentic Governance components, CLI, TypeScript AST Agent UX auditor, and stdio MCP server (`v0.4.1`) for **Crispr UI** — the governed agentic React + Tailwind design system.
 
 - Docs & Registry: [https://crisprui.dev](https://crisprui.dev)
-- Commercial Pro & 8 Focused Vertical Packs ($79–$99; 244 additional blocks & vertical platform workspaces, 256 total, 8 industry compliance packs): [https://crisprui.com/#pricing](https://crisprui.com/#pricing)
+- Commercial Pro & 8 Focused Vertical Packs ($79–$99; 233 Pro items across 257 total items including 72 workspaces & 8 industry compliance packs): [https://crisprui.com/#pricing](https://crisprui.com/#pricing)
 - Installer & Agent Skill: [https://crisprui.sh](https://crisprui.sh)
 - Repository: [https://github.com/crisprui/crisprui](https://github.com/crisprui/crisprui)
 
-## What Is Included (12 Free MIT Registry Items)
+## What Is Included (24 Free MIT Registry Items)
 
 | Slug | Path |
 | --- | --- |
@@ -23,19 +23,28 @@ MIT-licensed foundational tokens, UI primitives, governance badges, CLI, **Crisp
 | `command-keycap` | `components/crispr/CommandKeycap.tsx` |
 | `autonomy-badge` | `components/crispr/AutonomyBadge.tsx` |
 | `ai-disclosure-banner` | `components/crispr/AIDisclosureBanner.tsx` |
+| `approval-diff-gate` | `components/crispr/ApprovalDiffGate.tsx` |
+| `global-circuit-breaker` | `components/crispr/GlobalCircuitBreaker.tsx` |
+| `radial-action-menu` | `components/crispr/RadialActionMenu.tsx` |
+| `reasoning-accordion` | `components/crispr/ReasoningAccordion.tsx` |
+| `tool-call-card` | `components/crispr/ToolCallCard.tsx` |
+| `inline-diff` | `components/crispr/InlineDiff.tsx` |
+| `citation-chip` | `components/crispr/CitationChip.tsx` |
+| `audit-ledger-row` | `components/crispr/AuditLedgerRow.tsx` |
+| `token-cost-pill` | `components/crispr/TokenCostPill.tsx` |
+| `confidence-meter` | `components/crispr/ConfidenceMeter.tsx` |
+| `trace-step` | `components/crispr/TraceStep.tsx` |
+| `human-oversight-signoff` | `components/crispr/HumanOversightSignoff.tsx` |
 
-The `cli/` directory contains the MIT-licensed `crisprui` npm package (`v0.4.0` — CLI + stdio MCP server + A2UI schema catalog + Agent UX auditor + **Crispr RegWatch** discovery & weekly sync).
+The `cli/` directory contains the MIT-licensed `crisprui` npm package (`v0.4.1` — CLI + stdio MCP server exposing 4 tools: `search_components`, `install_component`, `get_a2ui_catalog`, `audit_agent_ux` + TypeScript AST Agent UX auditor).
 
 ## Quick Start
 
 ```bash
 npx crisprui init --template nextjs
 npx crisprui list --tier free
-npx crisprui add button badge panel tabs ai-disclosure-banner
+npx crisprui add approval-diff-gate global-circuit-breaker radial-action-menu ai-disclosure-banner
 npx crisprui audit ./src --industry eu-ai-act
-npx crisprui regwatch search --profession "property management sales lettings" --jurisdiction IE
-npx crisprui regwatch init --profession "property management sales lettings" --jurisdiction IE
-npx crisprui regwatch sync --offline
 npx crisprui mcp
 ```
 

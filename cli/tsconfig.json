@@ -14,5 +14,6 @@
     "noEmit": false,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/way1-*.ts"]
 }

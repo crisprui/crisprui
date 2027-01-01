@@ -1,6 +1,7 @@
 {
   "name": "crisprui",
-  "version": "0.4.0",
+  "mcpName": "io.github.crisprui/crisprui",
+  "version": "0.4.1",
   "description": "CLI and stdio MCP server for Crispr UI — governed agentic React + Tailwind design system, A2UI schemas, and Agent UX auditing.",
   "license": "MIT",
   "homepage": "https://crisprui.dev",
@@ -37,6 +38,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/cli.js dist/mcp-server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "typescript": "^5.8.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
